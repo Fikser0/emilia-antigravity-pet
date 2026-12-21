@@ -466,7 +466,7 @@ function render(next) {
     character.hidden = !next.showPet;
   }
   if (languageChanged || previous?.hasClickRings !== next.hasClickRings) {
-    character.setAttribute('aria-label', label('Pet {name}', { name: 'Gemini-chan' }));
+    character.setAttribute('aria-label', label('Pet {name}', { name: 'Emilia' }));
     character.title = label(next.hasClickRings
       ? 'Click to pet & toggle rings · Drag to move · Right-click for actions'
       : 'Click to pet · Drag to move · Right-click for actions');

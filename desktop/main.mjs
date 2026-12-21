@@ -623,7 +623,7 @@ async function start() {
   }
 
   const hideSettings = {
-    character: ['Hide Gemini-chan', 'showPet'], quota: ['Hide Quota Ring', 'showQuotaRing'],
+    character: ['Hide Emilia', 'showPet'], quota: ['Hide Quota Ring', 'showQuotaRing'],
     context: ['Hide Context Ring', 'showContextRing']
   };
   function hideElement(kind) {

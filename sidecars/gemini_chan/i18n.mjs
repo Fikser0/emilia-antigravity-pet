@@ -14,7 +14,7 @@ const copy = {
   'Click to pet & toggle rings · Drag to move · Right-click for actions': ['点击摸头并切换圆环 · 拖动移动 · 右键打开菜单', 'クリックでなでる・メーター切替 · ドラッグで移動 · 右クリックでメニュー', '點擊摸頭並切換圓環 · 拖曳移動 · 按右鍵開啟選單'],
   'Always Show': ['常显', '常に表示', '一律顯示'],
   'Click to Show': ['单击显示', 'クリックで表示', '點擊顯示'],
-  'Hide Gemini-chan': ['隐藏猫娘', 'Gemini-chanを隠す', '隱藏貓娘'],
+  'Hide Emilia': ['隐藏爱蜜莉雅', 'エミリアを隠す', '隱藏愛蜜莉雅'],
   'Hide Quota Ring': ['隐藏用量圆盘', '利用枠メーターを隠す', '隱藏用量圓盤'],
   'Hide Context Ring': ['隐藏上下文圆盘', 'コンテキストメーターを隠す', '隱藏上下文圓盤'],
   'Close All Desktop Windows': ['关闭全部桌面浮窗', 'デスクトップのフローティングウィンドウをすべて閉じる', '關閉全部桌面浮窗'],
@@ -28,6 +28,17 @@ const copy = {
   'General': ['通用', '一般', '一般'],
   'Show Desktop Controls': ['显示桌宠控件', 'デスクトップ操作を表示', '顯示桌寵控制項'],
   'Show Context Card': ['显示上下文卡片', 'コンテキストカードを表示', '顯示上下文卡片'],
+  'Sidebar Size': ['侧边栏模型大小', 'サイドバーの表示サイズ', '側邊欄模型大小'],
+  'Compact': ['紧凑', 'コンパクト', '精簡'],
+  'Normal': ['标准', '標準', '標準'],
+  'Large': ['放大', '大きめ', '放大'],
+  'Ambient Snowfall': ['背景飘雪特效', '背景の雪エフェクト', '背景飄雪特效'],
+  'Quick interactions': ['快捷互动', 'クイックアクション', '快捷互動'],
+  'Cast Ice Flower': ['绽放冰之花', '氷の花を咲かせる', '綻放冰之花'],
+  'Summon Puck': ['召唤帕克', 'パックを呼ぶ', '召喚帕克'],
+  'Feed Mana Crystal': ['投喂魔力结晶', 'マナ結晶をあげる', '投餵魔力結晶'],
+  'Tea Break': ['喝杯热茶', 'ティータイム', '喝杯熱茶'],
+  'Toggle Snowfall': ['切换飘雪特效', '雪エフェクトを切り替え', '切換飄雪特效'],
   'Context Ring Readout': ['上下文圆盘主读数', 'コンテキストメーターの主表示', '上下文圓盤主讀數'],
   'Percentage': ['百分比', '割合', '百分比'],
   'Tokens': ['Token 数', 'トークン数', 'Token 數'],
@@ -140,10 +151,10 @@ const copy = {
   'Could not start the desktop pet. Try again.': ['无法启动桌宠，请重试。', 'デスクトップペットを起動できませんでした。もう一度お試しください。', '無法啟動桌寵，請重試。'],
   'Could not reach the desktop pet controls. Try again.': ['无法连接桌宠控制，请重试。', 'デスクトップペットを操作できませんでした。もう一度お試しください。', '無法連線桌寵控制項，請重試。'],
   'Could not change the desktop ring. Try again.': ['无法切换桌面圆盘额度，请重试。', 'デスクトップのメーターを切り替えられませんでした。もう一度お試しください。', '無法切換桌面圓盤額度，請重試。'],
-  'Quota refresh could not reach Gemini-chan.': ['无法联系 Gemini-chan 刷新额度。', 'Gemini-chan に接続できず、利用枠を更新できませんでした。', '無法聯繫 Gemini-chan 重新整理額度。'],
-  'Gemini-chan could not save the change.': ['Gemini-chan 没能保存这次修改。', 'Gemini-chan が変更を保存できませんでした。', 'Gemini-chan 沒能儲存這次變更。'],
-  'Gemini-chan could not load its actions. Reopen the panel to try again.': ['动作加载失败，请重新打开面板。', 'アクションを読み込めませんでした。パネルを開き直してください。', '動作載入失敗，請重新開啟面板。'],
-  'Reconnecting to Gemini-chan…': ['正在重新连接 Gemini-chan…', 'Gemini-chan に再接続中…', '正在重新連線 Gemini-chan…']
+  'Quota refresh could not reach Emilia.': ['无法联系爱蜜莉雅刷新额度。', 'エミリアに接続できず、利用枠を更新できませんでした。', '無法聯繫愛蜜莉雅重新整理額度。'],
+  'Emilia could not save the change.': ['爱蜜莉雅没能保存这次修改。', 'エミリアが変更を保存できませんでした。', '愛蜜莉雅沒能儲存這次變更。'],
+  'Emilia could not load its actions. Reopen the panel to try again.': ['动作加载失败，请重新打开面板。', 'アクションを読み込めませんでした。パネルを開き直してください。', '動作載入失敗，請重新開啟面板。'],
+  'Reconnecting to Emilia…': ['正在重新连接爱蜜莉雅…', 'エミリアに再接続中…', '正在重新連線愛蜜莉雅…']
 };
 
 const actionCopy = {
@@ -159,7 +170,11 @@ const actionCopy = {
   brainstorm: ['灵光一闪', 'ひらめき', '靈光一閃'], dangling: ['悬空晃脚', 'ぶら下がる', '懸空晃腳'],
   eat_tokens: ['吃 Token', 'トークンのおやつ', '吃 Token'], edge_peek: ['贴边探头', '端からひょっこり', '貼邊探頭'],
   holo_desk: ['全息工作台', 'ホログラム作業机', '全息工作台'], holo_panels: ['悬浮面板', '空中パネル', '懸浮面板'],
-  pout_turn: ['傲娇转身', 'ぷいっとそっぽ', '傲嬌轉身']
+  pout_turn: ['傲娇转身', 'ぷいっとそっぽ', '傲嬌轉身'],
+  puck: ['召唤帕克', 'パック召喚', '召喚帕克'],
+  ice_bloom: ['冰之花', '氷の花', '冰之花'],
+  blush: ['害羞脸红', '照れ隠し', '害羞臉紅'],
+  stretch: ['伸个懒腰', '背伸び', '伸個懶腰']
 };
 
 function entryFor(entries, language) {

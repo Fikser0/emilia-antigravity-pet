@@ -27,7 +27,7 @@ const workLines = {
   reading: "Hang on, I'm reading…",
   wrench: "Hold still, I'm tightening a bolt!",
   sweat: 'One thing at a time~',
-  holo_desk: 'Easy, paws on the keyboard!',
+  holo_desk: "Careful, I'm still typing!",
   holo_panels: 'Wait, I’m sorting my screens!'
 };
 
@@ -36,27 +36,27 @@ const localizedWork = {
     coding: '正在写代码呢，别戳我啦～', thinking: '嘘，思路马上就接上啦。',
     searching: '找到线索了，等我一下！', reading: '等一下嘛，我正看着呢。',
     wrench: '等等，螺丝还差半圈！', sweat: '一件一件来嘛～',
-    holo_desk: '等等，爪子还在键盘上！', holo_panels: '等等，我在排面板呢！'
+    holo_desk: '小心点，我还在敲键盘呢！', holo_panels: '等等，我在整理面板呢！'
   },
   'zh-TW': {
     coding: '正在寫程式呢，別戳我啦～', thinking: '噓，思路馬上就接上啦。',
     searching: '找到線索了，等我一下！', reading: '等一下嘛，我正看著呢。',
     wrench: '等等，螺絲還差半圈！', sweat: '一件一件來嘛～',
-    holo_desk: '等等，爪子還在鍵盤上！', holo_panels: '等等，我在排面板呢！'
+    holo_desk: '小心點，我還在敲鍵盤呢！', holo_panels: '等等，我在整理面板呢！'
   },
   ja: {
     coding: 'コーディング中だよ、つつかないで〜。', thinking: 'しーっ、考え中なの。',
     searching: '手がかり見つけた！ ちょっと待ってね。', reading: '読んでるところだから、ちょっと待って〜。',
     wrench: '待って、ネジはあと半回し！', sweat: 'ひとつずつね〜。',
-    holo_desk: '待って、肉球はキーボードの上！', holo_panels: 'パネルを並べてるから待ってね！'
+    holo_desk: 'ちょっと待って、まだ入力中なの！', holo_panels: 'パネルを並べてるから待ってね！'
   }
 };
 
 const toyReplies = {
-  en: { feather: 'Ooh! Catch it!', yarn: 'Nya~!' },
-  zh: { feather: '哇，抓到了！', yarn: '喵！毛线球别跑～' },
-  'zh-TW': { feather: '哇，抓到了！', yarn: '喵！毛線球別跑～' },
-  ja: { feather: 'やった、キャッチ！', yarn: 'にゃっ、毛糸玉まて〜！' }
+  en: { feather: 'Ooh! Catch it!', yarn: 'Ehe, got it!' },
+  zh: { feather: '哇，抓到了！', yarn: '嘿嘿，抓到毛线球啦～' },
+  'zh-TW': { feather: '哇，抓到了！', yarn: '嘿嘿，抓到毛線球啦～' },
+  ja: { feather: 'やった、キャッチ！', yarn: 'えへへ、捕まえた〜！' }
 };
 
 export function isWorking(state) {

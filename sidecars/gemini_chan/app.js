@@ -3,6 +3,7 @@ import { contextReadouts, contextTokenCount, renderContextBreakdown } from '../.
 import { bubbleRemaining, createQuoteThrottle } from '../../desktop/quote-throttle.mjs';
 import { createQuotePicker } from './quotes.mjs';
 import { createSoundPlayer } from './sfx.mjs';
+import { createHeadRub, createStageFx, createStagePhysics } from './fx.mjs';
 
 const $ = id => document.getElementById(id);
 const actions = new Map();
@@ -32,8 +33,8 @@ const label = (key, values) => t(language, key, values);
 const sound = createSoundPlayer(window.AudioContext, () => Boolean(data?.settings.sfxEnabled));
 const displaySwitches = ['showPet', 'showQuotaRing', 'showContextRing'];
 const settingSwitches = ['showPet', 'alwaysOnTop', 'showDockIcon', 'showSidecarDesktopControls', 'showSidecarContextCard',
-  'showSidecarQuotaCard', 'checkUpdates', 'showBubble', 'quietBubbles', 'sfxEnabled', 'ignoreReducedMotion'];
-const settingChoices = ['quotaRingDisplay', 'contextRingDisplay', 'side', 'scale', 'edgeInset', 'contextRingMode', 'quotaSelection', 'language'];
+  'showSidecarQuotaCard', 'checkUpdates', 'showBubble', 'quietBubbles', 'sfxEnabled', 'ignoreReducedMotion', 'ambientSnow'];
+const settingChoices = ['quotaRingDisplay', 'contextRingDisplay', 'side', 'scale', 'sidebarSize', 'edgeInset', 'contextRingMode', 'quotaSelection', 'language'];
 let editingEdgeInset = false;
 let contextKey;
 let quoteTimer;
@@ -53,6 +54,56 @@ let updateCopyReset;
 let updateFeedback;
 let lastQuota;
 let quotaInteractive;
+
+const stageFx = typeof createStageFx === 'function' ? createStageFx($('stage-fx'), () => motion.matches) : { setState() {}, setSnow() {}, burst() {}, sync() {} };
+const stagePhysics = typeof createStagePhysics === 'function' ? createStagePhysics() : null;
+const headRub = typeof createHeadRub === 'function' ? createHeadRub() : null;
+let physicsRaf = 0;
+let physicsLast = 0;
+
+function runPhysics(now) {
+  physicsRaf = 0;
+  if (!stagePhysics || motion.matches || document.hidden) {
+    stagePhysics?.reset();
+    $('sprite')?.style?.removeProperty?.('transform');
+    return;
+  }
+  const dt = physicsLast ? (now - physicsLast) / 1000 : 1 / 60;
+  physicsLast = now;
+  const pose = stagePhysics.step(dt);
+  const sprite = $('sprite');
+  if (sprite?.style) sprite.style.transform = pose.transform;
+  if (pose.active && typeof requestAnimationFrame === 'function') {
+    physicsRaf = requestAnimationFrame(runPhysics);
+  } else {
+    physicsLast = 0;
+    if (!pose.active) sprite?.style?.removeProperty?.('transform');
+  }
+}
+
+function kickStage(impulse = -2.2) {
+  if (!stagePhysics || motion.matches || document.hidden || typeof requestAnimationFrame !== 'function') return;
+  stagePhysics.kick(impulse);
+  if (!physicsRaf) {
+    physicsLast = 0;
+    physicsRaf = requestAnimationFrame(runPhysics);
+  }
+}
+
+function wakePhysics() {
+  if (!stagePhysics || motion.matches || document.hidden || typeof requestAnimationFrame !== 'function') return;
+  if (!physicsRaf) {
+    physicsLast = 0;
+    physicsRaf = requestAnimationFrame(runPhysics);
+  }
+}
+
+function stagePoint(event) {
+  const canvas = $('stage-fx');
+  if (!event || !canvas?.getBoundingClientRect) return {};
+  const rect = canvas.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
 
 async function request(path, body, signal) {
   const fetcher = window.sidecar?.fetch?.bind(window.sidecar) || window.fetch.bind(window);
@@ -419,13 +470,20 @@ function render(snapshot) {
     shown = action.id;
     shownOneShot = snapshot.oneShotToken;
     animate(snapshot.ambientVideo ? { ...action, playbackRate: 1 } : action, shownOneShot);
+    stageFx.setState(action.id);
+    if (previous) kickStage(-1.35);
   }
   if (!document.hidden && snapshot.notice?.id > noticeSeen) {
     noticeSeen = snapshot.notice.id;
     if (settings.showBubble || snapshot.notice.interactive) quotes.offer(snapshot.notice);
   }
-  if (previous && petCount > previous.petCount) makeHearts();
+  if (previous && petCount > previous.petCount) {
+    makeHearts();
+    kickStage(petCount % 10 === 0 ? -2.9 : -2.2);
+    stageFx.burst(petCount % 10 === 0 ? 'milestone' : 'hearts');
+  }
   if (previous && snapshot.sleepyTapCount > previous.sleepyTapCount && !motion.matches) {
+    kickStage(-1.1);
     $('pet').animate?.([{ translate: '-2px 0' }, { translate: '2px 0' }, { translate: '0 0' }], { duration: 220 });
   }
   if (snapshot.sfxCue) void sound.play(snapshot.sfxCue);
@@ -453,7 +511,7 @@ function render(snapshot) {
   setText('active', activeCount ? label('{count} active', { count: activeCount }) : '');
   $('pet-count').hidden = petCount === 0;
   setText('pet-count', '♡ ' + petCount);
-  $('pet').setAttribute('aria-label', label('Pet {name}', { name: 'Gemini-chan' }) +
+  $('pet').setAttribute('aria-label', label('Pet {name}', { name: 'Emilia' }) +
     (petCount ? ' (' + label('{count} pets', { count: petCount }) + ')' : ''));
 
   $('quota-card').hidden = snapshot.display?.showSidecarQuotaCard === false;
@@ -575,6 +633,10 @@ function renderSettings(config) {
   const edgeValue = $('pref-edgeInset-value');
   if (edgeValue && !editingEdgeInset) edgeValue.textContent = (config.edgeInset ?? 0) + 'px';
   document.documentElement.dataset.desktopControls = String(config.showSidecarDesktopControls !== false);
+  document.documentElement.dataset.sidebarSize = config.sidebarSize || 'normal';
+  const snowOn = config.ambientSnow !== false;
+  stageFx.setSnow(snowOn);
+  $('quick-snow')?.setAttribute?.('aria-pressed', String(snowOn));
   const active = data?.desktopPet?.active === true;
   const visible = active && displaySwitches.some(key => config[key]);
   const desktop = $('desktop-pet');
@@ -709,7 +771,7 @@ async function poll() {
   } catch {
     if (!pending) {
       connectionFailed = true;
-      showNotice('Reconnecting to Gemini-chan…');
+      showNotice('Reconnecting to Emilia…');
     }
   } finally {
     polling = false;
@@ -742,7 +804,7 @@ async function quotaMutation(path, body) {
   }
 }
 
-function update(path, body, failure = 'Gemini-chan could not save the change.') {
+function update(path, body, failure = 'Emilia could not save the change.') {
   pending++;
   revisionOfData++;
   mutations = mutations.then(async () => {
@@ -772,8 +834,11 @@ function makeHearts() {
   }
 }
 
-function pet() {
+function pet(event) {
   void sound.unlock();
+  const pt = stagePoint(event);
+  if (Number.isFinite(pt.x)) stageFx.burst('hearts', pt.x, pt.y);
+  kickStage(-2.3);
   void update('/api/action', { action: 'pet' });
 }
 
@@ -822,6 +887,50 @@ $('pet').addEventListener('keydown', event => {
   openContextMenu(rect.left + rect.width / 2, rect.top + rect.height / 2);
 });
 $('pet').addEventListener('click', pet);
+$('pet').addEventListener('pointermove', event => {
+  if (motion.matches || !$('pet').getBoundingClientRect) return;
+  const rect = $('pet').getBoundingClientRect();
+  if (rect.width > 0) {
+    const normX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    stagePhysics?.aim(normX);
+    wakePhysics();
+  }
+  if (headRub?.move(event.clientX, event.clientY, rect, performance.now())) {
+    pet(event);
+  }
+});
+$('pet').addEventListener('pointerleave', () => {
+  headRub?.reset();
+  stagePhysics?.release();
+  wakePhysics();
+});
+for (const [id, action, burstKind, oneShot] of [
+  ['quick-ice', 'ice_bloom', 'ice', true],
+  ['quick-puck', 'puck', 'puck', true],
+  ['quick-treat', 'eat_tokens', 'mana', true],
+  ['quick-tea', 'coffee', 'tea', true]
+]) {
+  $(id)?.addEventListener?.('click', () => {
+    void sound.unlock();
+    closeActions();
+    stageFx.burst(burstKind);
+    kickStage(-2.1);
+    void update('/api/action', oneShot ? { action, oneShot: true } : { action });
+  });
+}
+$('quick-snow')?.addEventListener?.('click', () => {
+  if (!data?.display) return;
+  const next = data.display.ambientSnow === false;
+  void update('/api/presentation', { key: 'ambientSnow', value: next });
+});
+motion.addEventListener('change', () => {
+  stageFx.sync();
+  if (motion.matches) {
+    stagePhysics?.reset();
+    $('sprite')?.style?.removeProperty?.('transform');
+  }
+});
+document.addEventListener('visibilitychange', () => stageFx.sync());
 
 function selectAction(action) {
   closeActions();
@@ -834,7 +943,7 @@ async function refreshQuota() {
   if (button.disabled) return;
   button.disabled = true;
   try {
-    await update('/api/quota/refresh', {}, 'Quota refresh could not reach Gemini-chan.');
+    await update('/api/quota/refresh', {}, 'Quota refresh could not reach Emilia.');
   } finally {
     button.disabled = false;
   }
@@ -912,7 +1021,7 @@ async function start() {
       for (const frame of action.frames) void spriteUrl(frame);
     }
   } catch {
-    showNotice('Gemini-chan could not load its actions. Reopen the panel to try again.');
+    showNotice('Emilia could not load its actions. Reopen the panel to try again.');
   }
 }
 

@@ -14,7 +14,7 @@ import { trackQuotaStep } from '../quota.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 export const characterPack = {
-  name: 'Gemini-chan',
+  name: 'Emilia',
   actionsPath: join(root, 'sidecars/gemini_chan/actions.json'),
   quotesPath: join(root, 'sidecars/gemini_chan/quotes.json'),
   localizedQuotesPaths: Object.fromEntries(['zh', 'zh-TW', 'ja'].map(language => [

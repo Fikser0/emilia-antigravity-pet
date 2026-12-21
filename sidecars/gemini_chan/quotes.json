@@ -1,250 +1,290 @@
 {
   "states": {
     "idle": [
-      "Mrrp?",
-      "*tail swish*",
-      "Paws at rest.",
-      "Hey, you.",
-      "Cozy here, nya~",
-      "Whiskers on standby.",
-      "I'm keeping your empty tab warm.",
-      "Wake me if the snack drawer opens."
+      "Ready when you are!",
+      "Standing by gently.",
+      "Need any help?",
+      "Right beside you.",
+      "Everything looks calm.",
+      "Doing my best!",
+      "Puck says we should keep a steady pace.",
+      "Let me know when you want to begin."
     ],
     "thinking": [
-      "*ear twitch*",
-      "Hmm… mrrp.",
-      "Turning it over.",
-      "One more clue…",
-      "Wait, that tracks.",
-      "Whiskers say maybe.",
-      "That's a lot of yarn to untangle.",
-      "Hang on, I've almost got the thread."
+      "Hmm… let me see.",
+      "Thinking this through.",
+      "Almost got it…",
+      "Wait, that fits!",
+      "One careful moment…",
+      "Let's check carefully.",
+      "There has to be a gentler way here.",
+      "Hold on, I'm piecing the answer together."
     ],
     "coding": [
-      "*kneads keys* Coding!",
-      "Paws to keys.",
-      "Tiny patch, nya~",
-      "Mind the semicolons.",
-      "Boop that breakpoint!",
-      "Untangling spaghetti…",
-      "My paws keep hitting Tab instead.",
-      "This diff fits under one paw."
+      "Typing with care!",
+      "Small tidy patch.",
+      "Watch those brackets!",
+      "Writing clean logic.",
+      "Line by line.",
+      "Almost compiled!",
+      "Let's keep this function neat and readable.",
+      "Every careful edit brings us closer to done."
     ],
     "reading": [
-      "*ears perk*",
-      "Page turn!",
-      "Buried in docs.",
-      "Found a footnote.",
-      "Lemme reread that.",
-      "Whiskers between pages.",
-      "The answer was hiding in the README.",
-      "Shh, I'm at the good part."
+      "Reading every line.",
+      "Turning the page.",
+      "Checking the docs.",
+      "Found a note!",
+      "Let me reread.",
+      "Good detail here.",
+      "The clue was tucked right inside the README.",
+      "Quiet for a moment, this section is important."
     ],
     "running": [
-      "Build zoomies!",
-      "Go, little script!",
-      "Watching the spinner.",
-      "Run run run!",
-      "Paws crossed.",
-      "Chasing green checks.",
-      "I'm rooting for the little progress bar.",
-      "The fans are purring louder than me."
+      "Off it goes!",
+      "Go, little build!",
+      "Watching the checks.",
+      "Running so smoothly!",
+      "Fingers crossed!",
+      "Chasing green tests.",
+      "I'm cheering for that progress bar right now.",
+      "Come on, show us all green checks today."
     ],
     "done": [
-      "Nailed it, nyaa!",
-      "All green!",
-      "Victory stretch!",
-      "High paw!",
-      "Ship it, mew~",
-      "Clean run. Purr~",
-      "I think we earned a tuna break.",
-      "Green checks look good on us."
+      "We did it!",
+      "All green checks!",
+      "Victory! Well done!",
+      "Clean and tidy!",
+      "That worked wonderfully!",
+      "Ready to ship!",
+      "We earned a warm teacup after that.",
+      "Everything passed cleanly without a single hitch."
     ],
     "error": [
-      "Hiss! Bug!",
-      "*fur bristles*",
-      "Bad stack trace!",
-      "Claws out.",
-      "Who let null in?",
-      "Oh, hiss.",
-      "The terminal hissed first, I swear.",
-      "That exception startled all nine lives."
+      "Eek! A bug!",
+      "Wait, hold on!",
+      "That stack trace!",
+      "Oh no, careful!",
+      "Who broke this?",
+      "Don't panic yet!",
+      "Deep breath, we can untangle that exception together.",
+      "Even sudden errors yield to calm patience."
     ],
     "low_quota": [
-      "Tuna budget low… nya",
-      "Token crumbs left.",
-      "Stretch that tuna.",
-      "Snack rationing.",
-      "Tiny prompts, pls.",
-      "Almost outta fish.",
-      "Who ate the last token, huh?",
-      "I'm saving one bite for later."
+      "Mana's running low…",
+      "Only sparks left.",
+      "Save our energy.",
+      "Conserving tokens now.",
+      "Short prompts, please.",
+      "Almost out of mana.",
+      "Let's keep our next steps small and focused.",
+      "Puck says we should ration our crystal mana."
     ],
     "petting": [
-      "Purrr~ more pats!",
-      "Headpats pls~",
-      "*purrs*",
-      "Behind the ears!",
-      "Mew~ right there.",
-      "Melting…",
-      "A little to the left, please.",
-      "Congrats, you found the purr button."
+      "Ehehe… thank you!",
+      "That's really comforting.",
+      "You're so kind~",
+      "A-a little embarrassing!",
+      "Soft and warm…",
+      "Oh, right there…",
+      "Hey, don't tease me too much with headpats.",
+      "Even Puck doesn't brush my hair this gently."
     ],
     "reset_hype": [
-      "Full bowl, nyaa!",
-      "Tuna restock!",
+      "Full mana restored!",
+      "Crystals are brimming!",
       "Tokens are back!",
-      "Refill zoomies!",
-      "Seconds, please!",
-      "*happy chirp*",
-      "Who wants the long answer now?",
-      "Full bowl, full heart, big zoomies."
+      "Refreshed and ready!",
+      "Let's go again!",
+      "Sparkling full power!",
+      "Our mana pool is completely full again today.",
+      "Now we can tackle the biggest task together."
     ],
     "searching": [
-      "Sniff sniff…",
+      "Looking closely…",
       "On the trail!",
       "Found a clue!",
-      "Grep goes brr.",
-      "Whisker sweep.",
-      "Tracking pawprints…",
-      "The clue is under these tabs.",
-      "My whiskers picked up a file path."
+      "Scanning every file.",
+      "Checking the archives.",
+      "Following the thread…",
+      "I spotted a matching symbol hiding right here.",
+      "The answer hides inside one of these folders."
     ],
     "sweat": [
-      "*frantic kneading*",
-      "Too many tabs!",
-      "Paws on overtime.",
-      "Hold my tuna!",
-      "Queue is spicy.",
-      "Deep breath, nya.",
-      "I've only got the two typing paws.",
-      "Even my tail is pulling overtime."
+      "So many tasks!",
+      "Working really hard!",
+      "Phew, stay steady!",
+      "Hold on, almost!",
+      "Queue is busy.",
+      "Deep breath, Emilia.",
+      "I'm juggling these files as fast as possible.",
+      "Just a moment longer and we'll catch up."
     ],
     "sleeping": [
-      "Catnap… zzz~",
-      "Mmm… pillow says no.",
-      "*tiny snore*",
-      "My paws are asleep.",
-      "Sleepy mew…",
-      "Power nap, nya~",
-      "Five more minutes in the sunbeam.",
-      "I'm dreaming of an unlimited tuna plan."
+      "Softly dreaming… zzz",
+      "Just resting briefly…",
+      "*gentle sleepy sigh*",
+      "Five quiet minutes…",
+      "So cozy… zzz",
+      "A peaceful nap…",
+      "Mmm… wake me when the next build starts.",
+      "Dreaming of quiet snow falling over the forest."
     ],
     "coffee": [
-      "Espresso zoomies.",
-      "Coffee first, mew~",
-      "*sniffs mug*",
-      "Foamy whiskers!",
-      "Tiny sip.",
-      "Warm mug acquired.",
-      "My paw print is in the foam.",
-      "Can the patch wait till after coffee?"
+      "Warm tea break!",
+      "Cozy sip first.",
+      "*enjoys warm steam*",
+      "Smells so soothing!",
+      "Tiny warm sip.",
+      "Cup in hand.",
+      "A warm sip makes tough bugs feel lighter.",
+      "Shall we take a breather before the patch?"
     ],
     "proud": [
-      "Paw-some score!",
-      "*smug purr*",
-      "Top cat, obviously.",
-      "New high score!",
-      "Trophy shelf ready.",
-      "Beat my best!",
-      "I'll sign the leaderboard with a pawprint.",
-      "That benchmark looks better with my name."
+      "Look at that!",
+      "Pretty impressive, right?",
+      "We nailed it!",
+      "New personal best!",
+      "So proud today!",
+      "Hard work shines!",
+      "Even Puck would praise this clean green run.",
+      "That result really shows how hard we worked."
     ],
     "music": [
-      "*tail keeps time*",
-      "Lo-fi paws.",
-      "Play it again!",
-      "Mew-sic break.",
-      "Purring in tune.",
-      "Bass goes meow.",
-      "My tail's doing all the percussion.",
-      "This one's going on the catnap playlist."
+      "Humming along gently~",
+      "Such a melody!",
+      "Play that again!",
+      "Sweet rhythm break.",
+      "Swaying in time.",
+      "Lovely gentle tune.",
+      "This melody feels just like winter wind chimes.",
+      "I'm saving this melody on our coding playlist."
     ],
     "waiting": [
-      "Still here, mew~",
-      "*slow blink*",
-      "Any minute, nya.",
-      "No rush.",
-      "Spinner watching.",
-      "The queue can wait.",
-      "I can wait. The tuna cannot.",
-      "I'll sit here till it stops spinning."
+      "Patiently waiting here.",
+      "No rush at all.",
+      "Any moment now.",
+      "Take your time.",
+      "Still right here.",
+      "Watching the spinner.",
+      "I don't mind waiting till it finishes.",
+      "Whenever you're ready, we'll pick right back up."
     ],
     "magic": [
-      "Starlight, nya!",
-      "Purr-estidigitation!",
-      "Poof! Patched.",
-      "Wand up.",
-      "A sprinkle of stardust.",
-      "Spell cast, mew~",
-      "My spellbook came with a lockfile.",
-      "I banish this bug with one boop."
+      "Ice crystal bloom!",
+      "Spirit arts ready!",
+      "Frost clears bugs!",
+      "Sparkling snowlight!",
+      "Gentle winter spell.",
+      "Mana flows true!",
+      "Lesser spirits, help us make this code spotless.",
+      "One crystalline spell and that glitch freezes away."
     ],
     "spin": [
-      "Wheee!",
-      "Tail in orbit.",
-      "One more twirl?",
-      "Watch my landing.",
-      "Still got it!",
-      "Round I go!",
-      "I think my tail lapped me.",
-      "The room can stop spinning now."
+      "Whoa, spinning round!",
+      "Watch my dress!",
+      "One more twirl!",
+      "Stuck the landing!",
+      "Dizzy but fun!",
+      "Around I go!",
+      "My ribbons nearly tangled during that little twirl.",
+      "Wait till the room stops spinning around."
     ],
     "wave": [
-      "Hiya!",
-      "Paw up!",
-      "Hello down there.",
-      "Oh, you're back!",
-      "Little wave, big hello.",
-      "Mew to you!",
-      "I saved you a sunny spot.",
-      "Can you see my toe beans?"
+      "Hello there!",
+      "Welcome back!",
+      "Hi! Good day!",
+      "Oh, you're here!",
+      "Warmest greetings!",
+      "Nice seeing you!",
+      "I kept your workspace tidy while away.",
+      "Ready to make today a really wonderful session?"
     ],
     "wrench": [
-      "One more turn."
+      "One careful turn."
     ],
     "notes": [
-      "That goes in the margin."
+      "Writing that down neatly."
     ],
     "brainstorm": [
-      "Aha! It clicks."
+      "Aha! Everything makes sense!"
     ],
     "dangling": [
-      "Hey, where did the floor go?"
+      "Eek! Put me down gently!"
     ],
     "eat_tokens": [
-      "Crunchy context!"
+      "Sweet sparkling mana treats!"
     ],
     "edge_peek": [
-      "Tap tap. You there?"
+      "Hello? Are you still there?"
     ],
     "holo_desk": [
-      "Air keyboard. Real typos.",
-      "Paws on the projected keys!",
-      "This desk fits in my pocket."
+      "Glowing keys feel magical.",
+      "Writing code on crystal light!",
+      "This floating desk is so handy."
     ],
     "holo_panels": [
-      "Swipe left for more logs.",
-      "Who opened twelve panels?",
-      "Where did that window float off to?"
+      "Sorting every floating log.",
+      "So many glowing panels today!",
+      "Let me line these windows up."
     ],
     "pout_turn": [
-      "I’m looking this way on purpose."
+      "Hmph! I'm ignoring you for a second."
+    ],
+    "puck": [
+      "Say hello, Puck!",
+      "So soft and fluffy~",
+      "Puck's cheering for us!",
+      "Cozy spirit partner!",
+      "Warm little cuddle!",
+      "Puck loves helping too!",
+      "Careful, Puck loves napping inside my silver hair.",
+      "With Puck beside us, no bug feels scary."
+    ],
+    "ice_bloom": [
+      "Ice Flower, bloom!",
+      "Crystal frost petals~",
+      "Winter blossom shines!",
+      "Pure spirit arts!",
+      "Sparkling snow lotus!",
+      "Freezing glitches away!",
+      "Watch this crystal lotus open in soft light.",
+      "Lesser spirits helped weave every icy petal."
+    ],
+    "blush": [
+      "Way too sweet!",
+      "My cheeks feel warm…",
+      "You're spoiling me~",
+      "E-enough headpats!",
+      "Thank you so much…",
+      "Hiding behind sleeves!",
+      "Even my ears turned pink because of you!",
+      "Puck is definitely teasing me right now…"
+    ],
+    "stretch": [
+      "Nice big stretch!",
+      "Much better now!",
+      "Loosen those shoulders~",
+      "Deep calm breath!",
+      "Ready to continue!",
+      "Fresh and cozy!",
+      "Remember to stretch your shoulders between commits too!",
+      "A quick stretch keeps mind and mana fresh."
     ]
   },
   "ambient": [
-    "Boop!",
-    "Sunbeam spotted.",
-    "Snack radar on.",
-    "Got tuna?",
-    "*little stretch*",
-    "Chair claimed.",
-    "Mew for luck!",
-    "Toe beans!",
-    "Window seat, please.",
-    "I put your cursor in time-out.",
-    "Your lap has excellent Wi-Fi.",
-    "The sunbeam moved. This is a crisis."
+    "Frost sparkles!",
+    "Spirits are smiling!",
+    "Keep going!",
+    "Puck says hi!",
+    "*gentle stretch*",
+    "All clear here.",
+    "Crystal light shines!",
+    "Stay hydrated!",
+    "You've got this!",
+    "A little kindness makes every long session brighter.",
+    "Lesser spirits say our next build looks lucky.",
+    "Remember to rest your eyes between big commits."
   ],
   "pout": {
     "work": "Hmph! You made me lose my place!",

@@ -94,6 +94,7 @@ export function isDesktopSide(side) {
 
 export const displayKeys = ['showPet', 'showQuotaRing', 'showContextRing'];
 export const desktopScales = [0.6, 0.8, 1, 1.2, 1.4];
+export const sidebarSizes = ['compact', 'normal', 'large'];
 export const desktopPositionKeys = {
   character: 'characterPosition', quota: 'quotaRingPosition', context: 'contextRingPosition'
 };
@@ -107,7 +108,7 @@ const booleanDefaults = {
   showPet: true, showQuotaRing: true, showContextRing: true,
   sfxEnabled: false, showBubble: true, quietBubbles: true, alwaysOnTop: true, showDockIcon: false,
   showSidecarDesktopControls: true, showSidecarContextCard: true, showSidecarQuotaCard: true, checkUpdates: true, autoMode: true,
-  ignoreReducedMotion: false
+  ignoreReducedMotion: false, ambientSnow: true
 };
 const pinnableActions = new Set(JSON.parse(readFileSync(new URL('../sidecars/gemini_chan/actions.json', import.meta.url), 'utf8'))
   .filter(action => action.oneShot !== true).map(action => action.id));
@@ -117,6 +118,7 @@ const validators = {
   language: value => Object.hasOwn(languages, value),
   side: isDesktopSide,
   scale: value => desktopScales.includes(value),
+  sidebarSize: value => sidebarSizes.includes(value),
   quotaSelection: isQuotaSelection,
   pinned: value => value === null || pinnableActions.has(value),
   contextRingMode: value => value === 'percent' || value === 'tokens',
@@ -154,6 +156,7 @@ function normalizeConfig(data) {
     language: normalizeLanguage(data?.language),
     side: isDesktopSide(data?.side) ? data.side : 'left',
     scale: validators.scale(data?.scale) ? data.scale : 1,
+    sidebarSize: validators.sidebarSize(data?.sidebarSize) ? data.sidebarSize : 'normal',
     quotaSelection: isQuotaSelection(data?.quotaSelection) ? data.quotaSelection : 'gemini:5h',
     contextRingMode: validators.contextRingMode(data?.contextRingMode) ? data.contextRingMode : 'percent',
     edgeInset: validators.edgeInset(data?.edgeInset) ? data.edgeInset : 0,

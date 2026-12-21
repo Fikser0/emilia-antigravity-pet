@@ -17,9 +17,10 @@ import { clipTimeoutMs, createClipPlayback, createHookOneShots, createIdleCycle,
 import { resolveVideo, withVideo } from '../sidecars/gemini_chan/video-assets.mjs';
 import { clearDesktopRecord, createDesktopController, electronArgs, electronExecutable, liveDesktopInstance, watchDesktopParent } from '../scripts/desktop-pet.mjs';
 import { desktopMask, desktopPositionKeys, desktopScales, displayKeys, readActiveConversation, readHookState, readJson, readPresentation, readUnifiedConfig,
-  reportVisibleConversation, resetDesktopPositions, resolveRuntimeDirectory, setPresentation, setUnifiedConfig, toggleDesktopMask, watchUnifiedConfig, withFileLock, writeJson } from '../scripts/runtime-paths.mjs';
+  reportVisibleConversation, resetDesktopPositions, resolveRuntimeDirectory, setPresentation, setUnifiedConfig, sidebarSizes, toggleDesktopMask, watchUnifiedConfig, withFileLock, writeJson } from '../scripts/runtime-paths.mjs';
 import { actionLabel, contextTooltip, languages, normalizeLanguage, t as translate } from '../sidecars/gemini_chan/i18n.mjs';
 import { completionCue, createSoundPlayer, soundForAction } from '../sidecars/gemini_chan/sfx.mjs';
+import { createHeadRub, createStagePhysics } from '../sidecars/gemini_chan/fx.mjs';
 import { createQuotePicker, mergeLocalizedQuotes, mergeQuotes } from '../sidecars/gemini_chan/quotes.mjs';
 import { emptyQuota, parseQuota, quotaPool, quotaSignals, quotaSnapshotMaxAgeMs } from '../sidecars/gemini_chan/quota.mjs';
 import { fetchAgyQuota, resolveAgyExecutable } from '../sidecars/gemini_chan/quota-client.mjs';
@@ -45,7 +46,7 @@ test('plugin metadata and sidecar entry point match the native schemas', () => {
   const plugin = read('plugin.json');
   assert.equal(plugin.$schema, 'https://antigravity.google/schemas/v1/plugin.json');
   assert.equal(plugin.name, 'gemini-chan');
-  assert.equal(plugin.displayName, 'Gemini-chan');
+  assert.equal(plugin.displayName, 'Emilia');
   assert.equal(plugin.version, '1.1.0');
   assert.match(plugin.description, /English \/ 简体中文 \/ 繁體中文 \/ 日本語/);
   assert.equal(read('package.json').version, plugin.version);
@@ -70,7 +71,7 @@ test('plugin metadata and sidecar entry point match the native schemas', () => {
   assert.equal(sidecar.has_web_ui, true);
   assert.equal(sidecar.agent_permissions.allows_user_interactions, false);
   assert.deepEqual(sidecar.ui_config.views, [
-    { path: '/', entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE', title: 'Gemini-chan' }
+    { path: '/', entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE', title: 'Emilia' }
   ]);
 });
 
@@ -731,14 +732,18 @@ const additions = [
   ['edge_peek', 'vibe', 'Peekaboo', '👀'],
   ['holo_desk', 'work', 'Holographic Desk', '⌨'],
   ['holo_panels', 'work', 'Holographic Panels', '❖'],
-  ['pout_turn', 'reaction', 'Pout & Turn', '💢']
+  ['pout_turn', 'reaction', 'Pout & Turn', '💢'],
+  ['puck', 'reaction', 'Summon Puck', '🐾'],
+  ['ice_bloom', 'vibe', 'Ice Flower', '❄'],
+  ['blush', 'reaction', 'Shy Blush', '❀'],
+  ['stretch', 'vibe', 'Cozy Stretch', '✧']
 ];
 const ids = [...originalIds, ...additions.map(([id]) => id)];
 const fallbacks = { wrench: 'coding', notes: 'reading', brainstorm: 'thinking',
   dangling: 'sweat', eat_tokens: 'done', edge_peek: 'waiting',
   holo_desk: 'coding', holo_panels: 'searching', pout_turn: 'sweat' };
 
-test('all 29 actions declare valid groups, frames and bubble styles', () => {
+test('all 33 actions declare valid groups, dedicated 1024px RGBA frames and bubble styles', () => {
   assert.deepEqual(actions.map(action => action.id), ids);
   const stateDir = join(root, 'assets/states');
   assert.deepEqual(readdirSync(stateDir).filter(file => file.endsWith('.png')).sort(),
@@ -746,25 +751,26 @@ test('all 29 actions declare valid groups, frames and bubble styles', () => {
   assert.deepEqual(actions.slice(originalIds.length).map(({ id, group, label, icon }) => [id, group, label, icon]),
     additions);
   assert.deepEqual(actions.filter(action => action.idleAmbient).map(action => action.id),
-    ['reading', 'coffee', 'proud', 'music', 'waiting', 'magic', 'spin', 'wave', 'notes', 'edge_peek']);
-  assert.deepEqual(actions.filter(action => action.oneShot).map(action => action.id), ['spin', 'wave', 'eat_tokens', 'pout_turn']);
+    ['reading', 'coffee', 'proud', 'music', 'waiting', 'magic', 'spin', 'wave', 'notes', 'edge_peek', 'puck', 'ice_bloom', 'stretch']);
+  assert.deepEqual(actions.filter(action => action.oneShot).map(action => action.id),
+    ['spin', 'wave', 'eat_tokens', 'pout_turn', 'puck', 'ice_bloom', 'blush', 'stretch']);
   const styles = {
     thinking: 'thought', sleeping: 'thought', error: 'burst', reset_hype: 'burst',
-    sweat: 'burst', proud: 'burst', magic: 'burst', petting: 'love', wave: 'love', brainstorm: 'thought', dangling: 'burst', eat_tokens: 'love', pout_turn: 'burst'
+    sweat: 'burst', proud: 'burst', magic: 'burst', petting: 'love', wave: 'love', brainstorm: 'thought',
+    dangling: 'burst', eat_tokens: 'love', pout_turn: 'burst', puck: 'love', ice_bloom: 'burst', blush: 'love'
   };
   for (const [index, action] of actions.entries()) {
     if (index < originalIds.length) assert.equal(action.group, index < 6 ? 'work' : 'reaction');
     assert.ok(action.label && action.icon);
     assert.equal(action.frameMs, 450);
-    const fallbackId = fallbacks[action.id] ?? (action.oneShot ? 'idle' : action.id);
-    assert.deepEqual(action.frames, [fallbackId + '_01.png', fallbackId + '_02.png']);
+    assert.deepEqual(action.frames, [action.id + '_01.png', action.id + '_02.png']);
     assert.equal(action.bubbleStyle, styles[action.id] || 'speech');
     for (const frame of action.frames) {
       const png = readFileSync(join(stateDir, frame));
       assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', frame);
       assert.equal(png.subarray(12, 16).toString(), 'IHDR', frame);
-      assert.equal(png.readUInt32BE(16), 512, frame);
-      assert.equal(png.readUInt32BE(20), 512, frame);
+      assert.equal(png.readUInt32BE(16), 1024, frame);
+      assert.equal(png.readUInt32BE(20), 1024, frame);
       assert.equal(png[25], 6, `${frame} must be RGBA`);
     }
   }
@@ -1030,7 +1036,7 @@ test('desktop character loader resolves the shared assets and merges custom quot
   }));
   const character = loadCharacter({ ...characterPack, customQuotesPath });
   assert.equal(character.logoPath, join(root, 'assets/logo.png'));
-  assert.equal(character.actions.length, 29);
+  assert.equal(character.actions.length, 33);
   assert.deepEqual(character.actions.flatMap(action => action.frames).map(fileURLToPath),
     actions.flatMap(action => action.frames.map(frame => join(root, 'assets/states', frame))));
   assert.deepEqual(character.quotes.states.idle, [...quotes.states.idle, 'A custom desktop line.']);
@@ -1454,7 +1460,7 @@ test('installer copies plugin and desktop sources without Electron dependencies'
   assert.ok(existsSync(join(installed, 'scripts/context-engine.mjs')));
   assert.ok(existsSync(join(installed, 'scripts/context-display.mjs')));
   assert.equal(existsSync(join(installed, 'desktop/node_modules')), false);
-  assert.equal(readdirSync(join(installed, 'assets/videos')).length, 29);
+  assert.equal(readdirSync(join(installed, 'assets/videos')).length, 33);
   const registration = readJson(join(runtime, 'desktop-launcher.json'));
   assert.equal(registration.desktopDir, join(root, 'desktop'));
   assert.ok(Number.isSafeInteger(registration.updatedAt));
@@ -2581,13 +2587,13 @@ test('toy selection gates chase, lets work interrupt it and throttles toy bubble
   assert.equal(toy.approach('idle', 2000).text, '');
   assert.equal(toy.approach('idle', 2100, true), null);
   assert.equal(toy.resolve('idle', 4000), 'running');
-  assert.equal(toy.approach('idle', 27_000).text, 'Nya~!');
+  assert.equal(toy.approach('idle', 27_000).text, 'Ehe, got it!');
   toy.select(null);
   assert.equal(toy.resolve('idle', 25_001), null);
   assert.equal(toy.kind, null);
 });
 
-test('all 29 actions and interaction pools have copy in all four languages', () => {
+test('all 33 actions and interaction pools have copy in all four languages', () => {
   const actions = read('sidecars/gemini_chan/actions.json');
   const en = read('sidecars/gemini_chan/quotes.json');
   const zh = read('sidecars/gemini_chan/quotes-zh.json');
@@ -2599,7 +2605,7 @@ test('all 29 actions and interaction pools have copy in all four languages', () 
   };
   const books = mergeLocalizedQuotes(actions.map(action => action.id), en, { zh, 'zh-TW': zhTw, ja }, custom);
   for (const [language, book] of Object.entries(books)) {
-    assert.equal(Object.keys(book.states).length, 29);
+    assert.equal(Object.keys(book.states).length, 33);
     const script = { en: /[a-z]/i, zh: /\p{Script=Han}/u, 'zh-TW': /\p{Script=Han}/u, ja: /\p{Script=Hiragana}/u }[language];
     assert.ok(book.ambient.length >= 8);
     assert.match(book.ambient.join(' '), script);
@@ -2646,10 +2652,10 @@ test('unified configuration migrates legacy files once and preserves all eight v
   writeJson(join(directory, 'quota-selection.json'), { id: 'claude:weekly' });
   assert.deepEqual(readUnifiedConfig(path), {
     showPet: false, showQuotaRing: true, showContextRing: false, lastActiveDesktopMask: 2,
-    quotaRingDisplay: 'always', contextRingDisplay: 'hidden', edgeInset: 0, ignoreReducedMotion: false, showDockIcon: false,
+    quotaRingDisplay: 'always', contextRingDisplay: 'hidden', edgeInset: 0, ignoreReducedMotion: false, showDockIcon: false, ambientSnow: true,
     characterPosition: { x: 326, y: 273 }, quotaRingPosition: null, contextRingPosition: null,
     language: 'zh', sfxEnabled: true, showBubble: false, quietBubbles: false, alwaysOnTop: false,
-    side: 'right', scale: 1.2, quotaSelection: 'claude:weekly', contextRingMode: 'percent',
+    side: 'right', scale: 1.2, sidebarSize: 'normal', quotaSelection: 'claude:weekly', contextRingMode: 'percent',
     showSidecarDesktopControls: true, showSidecarContextCard: true, showSidecarQuotaCard: false,
     checkUpdates: true, autoMode: true, pinned: null, revision: 1
   });
@@ -3966,7 +3972,7 @@ test('sidebar renders desktop control and update preferences and wires their act
   const timeoutCallbacks = new Map();
   const update = {
     version: '1.0.4', releaseUrl: releaseFixture('v1.0.4').html_url,
-    command: 'agy plugin install https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet'
+    command: 'agy plugin install https://github.com/Fikser0/emilia-antigravity-pet'
   };
   const snapshot = {
     state: 'idle',
@@ -4174,7 +4180,7 @@ test('sidebar renders desktop control and update preferences and wires their act
 
 const releaseFixture = tag => ({
   tag_name: tag,
-  html_url: 'https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet/releases/tag/' + tag,
+  html_url: 'https://github.com/Fikser0/emilia-antigravity-pet/releases/tag/' + tag,
   draft: false,
   prerelease: false
 });
@@ -4307,14 +4313,14 @@ test('sidecar update routes keep checks anonymous, respect the persisted switch,
     assert.equal(setting({ key: 'checkUpdates', value: 'true' }).status, 400);
     globalThis.mockRelease = {
       tag_name: 'v1.1.1',
-      html_url: 'https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet/releases/tag/v1.1.1',
+      html_url: 'https://github.com/Fikser0/emilia-antigravity-pet/releases/tag/v1.1.1',
       draft: false, prerelease: false
     };
     assert.deepEqual(await (await check()).json(), { status: 'available', version: '1.1.1' });
     assert.equal(state().update, null);
     assert.equal(releaseRequests.length, 1);
     const [{ url, options }] = releaseRequests;
-    assert.equal(url, 'https://api.github.com/repos/OrangeOrcaDraws/gemini-chan-antigravity-pet/releases/latest');
+    assert.equal(url, 'https://api.github.com/repos/Fikser0/emilia-antigravity-pet/releases/latest');
     assert.deepEqual(options.headers, {
       Accept: 'application/vnd.github+json', 'User-Agent': 'Gemini-chan-update-check'
     });
@@ -5252,7 +5258,7 @@ test('the overlay menus hide just their own elements and close all from any wind
     assert.ok(cat.visible && context.visible);
     assert.equal(quota.visible, false);
     clickMenu(cat, items => {
-      assert.equal(items[0].label, '隐藏猫娘');
+      assert.equal(items[0].label, '隐藏爱蜜莉雅');
       return items[0];
     });
     assert.equal(cat.visible, false);
@@ -5313,4 +5319,87 @@ test('failed initial window loads share the two reloads and leave healthy overla
     await eventually(() => app.quitting);
     assert.equal(context.loads, 3);
   `, { quota: 3, context: 1 });
+});
+
+test('sidebarSize and ambientSnow validate, persist defaults, and localize across all four languages', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'gemini-sidebar-fx-'));
+  t.after(() => rmSync(directory, { recursive: true }));
+  const path = join(directory, 'unified-config.json');
+  assert.deepEqual(sidebarSizes, ['compact', 'normal', 'large']);
+  assert.equal(readUnifiedConfig(path).sidebarSize, 'normal');
+  assert.equal(readUnifiedConfig(path).ambientSnow, true);
+  assert.equal(setUnifiedConfig({ sidebarSize: 'large', ambientSnow: false }, path), true);
+  assert.equal(readUnifiedConfig(path).sidebarSize, 'large');
+  assert.equal(readUnifiedConfig(path).ambientSnow, false);
+  assert.equal(setUnifiedConfig({ sidebarSize: 'giant' }, path), false);
+  assert.equal(setUnifiedConfig({ ambientSnow: 'yes' }, path), false);
+  for (const key of ['Sidebar Size', 'Compact', 'Normal', 'Large', 'Ambient Snowfall',
+      'Cast Ice Flower', 'Summon Puck', 'Feed Mana Crystal', 'Tea Break', 'Toggle Snowfall']) {
+    for (const language of ['zh', 'zh-TW', 'ja']) {
+      assert.notEqual(translate(language, key), key, `${language}:${key}`);
+    }
+  }
+  assert.equal(soundForAction('ice_bloom'), 'ice');
+  assert.equal(soundForAction('puck'), 'puck');
+  assert.equal(soundForAction('eat_tokens'), 'treat');
+  assert.equal(soundForAction('blush'), 'pet');
+});
+
+test('head-rub detector requires head-zone stroke reversal and enforces cooldown', () => {
+  const rub = createHeadRub({ thresholdPx: 100, windowMs: 900, cooldownMs: 2000 });
+  const rect = { left: 0, top: 0, width: 300, height: 300 };
+  // Lower body movement never triggers head-rub
+  assert.equal(rub.move(80, 220, rect, 100), false);
+  assert.equal(rub.move(180, 220, rect, 200), false);
+  assert.equal(rub.move(80, 220, rect, 300), false);
+  // Head-zone back-and-forth stroke triggers once, then respects cooldown
+  assert.equal(rub.move(100, 80, rect, 1000), false);
+  assert.equal(rub.move(145, 82, rect, 1100), false);
+  assert.equal(rub.move(190, 80, rect, 1200), false);
+  assert.equal(rub.move(130, 84, rect, 1300), true);
+  assert.equal(rub.move(190, 80, rect, 1500), false);
+  assert.equal(rub.move(110, 80, rect, 1600), false);
+  // After cooldown passes, stroking triggers again
+  assert.equal(rub.move(100, 80, rect, 3500), false);
+  assert.equal(rub.move(165, 80, rect, 3600), false);
+  assert.equal(rub.move(100, 80, rect, 3700), false);
+  assert.equal(rub.move(165, 80, rect, 3800), true);
+});
+
+test('stage physics damps spring kicks and clamps cursor parallax smoothly', () => {
+  const physics = createStagePhysics();
+  physics.kick(-2.5);
+  physics.aim(5);
+  const first = physics.step(0.016);
+  assert.equal(first.active, true);
+  assert.ok(first.scaleY < 1);
+  assert.ok(Math.abs(first.tilt) <= 6);
+  physics.release();
+  let last = first;
+  for (let i = 0; i < 120; i++) last = physics.step(0.016);
+  assert.ok(Math.abs(last.scaleY - 1) < 0.005);
+  assert.ok(Math.abs(last.tilt) < 0.1);
+});
+
+test('sidecar quick-interact oneShot preserves autoMode and 10th pet celebrates with blush', t => {
+  runSidecarTest(t, `
+    const state0 = await routes.get('GET /api/state')({});
+    assert.equal(state0.settings.autoMode, true);
+    const tea = await routes.get('POST /api/action')({ action: 'coffee', oneShot: true });
+    assert.equal(tea.state, 'coffee');
+    assert.equal(tea.settings.autoMode, true);
+    assert.ok(tea.oneShotToken);
+    assert.equal(tea.notice.action, 'coffee');
+    await routes.get('POST /api/action/finished')({ token: tea.oneShotToken });
+    // Pet 10 times spaced outside the rapid-poke pout window -> 10th pet triggers blush milestone
+    let res;
+    for (let i = 0; i < 10; i++) {
+      globalThis.advanceClock += 7000;
+      res = await routes.get('POST /api/action')({ action: 'pet' });
+    }
+    assert.equal(res.petCount, 10);
+    assert.equal(res.state, 'blush');
+    assert.equal(res.notice.action, 'blush');
+    assert.equal(res.sfxCue, 'pet');
+  `, { controlledClock: true });
 });

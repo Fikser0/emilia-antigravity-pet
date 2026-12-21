@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Gemini-chan</title>
+  <title>Emilia</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/preload.js"></script>
 </head>
 <body>
   <main class="panel">
     <header class="panel-header">
-      <h1><span aria-hidden="true">✦</span> Gemini-chan</h1>
+      <h1><span aria-hidden="true">❄</span> Emilia</h1>
       <div class="panel-controls">
         <button id="desktop-pet" class="small-button" type="button" aria-pressed="false" title="Show the desktop overlay" data-desktop-control>
           <span aria-hidden="true">▣</span> <span id="desktop-status" data-text="Desktop Pet">Desktop Pet</span>
@@ -38,6 +38,14 @@
     <input id="desktop-command" type="text" readonly data-label="Desktop install command" aria-label="Desktop install command" data-desktop-control hidden>
 
     <section class="studio surface" data-label="Companion" aria-label="Companion">
+      <canvas id="stage-fx" class="stage-fx" aria-hidden="true"></canvas>
+      <div class="quick-bar" role="toolbar" data-label="Quick interactions" aria-label="Quick interactions">
+        <button id="quick-ice" class="quick-pill" type="button" data-title="Cast Ice Flower" data-label="Cast Ice Flower" title="Cast Ice Flower" aria-label="Cast Ice Flower">❄</button>
+        <button id="quick-puck" class="quick-pill" type="button" data-title="Summon Puck" data-label="Summon Puck" title="Summon Puck" aria-label="Summon Puck">🐾</button>
+        <button id="quick-treat" class="quick-pill" type="button" data-title="Feed Mana Crystal" data-label="Feed Mana Crystal" title="Feed Mana Crystal" aria-label="Feed Mana Crystal">✦</button>
+        <button id="quick-tea" class="quick-pill" type="button" data-title="Tea Break" data-label="Tea Break" title="Tea Break" aria-label="Tea Break">☕</button>
+        <button id="quick-snow" class="quick-pill" type="button" aria-pressed="true" data-title="Toggle Snowfall" data-label="Toggle Snowfall" title="Toggle Snowfall" aria-label="Toggle Snowfall">❆</button>
+      </div>
       <div id="quote" class="bubble" data-bubble-style="speech" role="button" tabindex="0" aria-live="polite" data-title="Pop speech bubble" title="Pop speech bubble" hidden>
         <span id="quote-line" class="quote-line"></span>
         <span class="bubble-heart" aria-hidden="true">♡</span>
@@ -45,7 +53,7 @@
           <path d="M.5 0 4.5 8.5Q4.7 9 5.2 8.6L15.5 0"/>
         </svg>
       </div>
-      <button id="pet" class="pet" type="button" aria-label="Pet Gemini-chan" aria-controls="actions">
+      <button id="pet" class="pet" type="button" aria-label="Pet Emilia" aria-controls="actions">
         <span class="sprite" id="sprite" aria-hidden="true">
           <svg class="placeholder" viewBox="0 0 160 160" fill="none" aria-hidden="true">
             <path d="M80 7C85 51 109 75 153 80C109 85 85 109 80 153C75 109 51 85 7 80C51 75 75 51 80 7Z"
@@ -200,6 +208,14 @@
       </label>
     </fieldset>
     <fieldset><legend data-text="Sidebar">Sidebar</legend>
+      <label><span data-text="Sidebar Size">Sidebar Size</span>
+        <select id="pref-sidebarSize">
+          <option value="compact" data-text="Compact">Compact</option>
+          <option value="normal" data-text="Normal">Normal</option>
+          <option value="large" data-text="Large">Large</option>
+        </select>
+      </label>
+      <label><span data-text="Ambient Snowfall">Ambient Snowfall</span><input type="checkbox" id="pref-ambientSnow"></label>
       <label><span data-text="Show Desktop Controls">Show Desktop Controls</span><input type="checkbox" id="pref-showSidecarDesktopControls"></label>
       <label><span data-text="Show Context Card">Show Context Card</span><input type="checkbox" id="pref-showSidecarContextCard"></label>
       <label><span data-text="Show Quota Card">Show Quota Card</span><input type="checkbox" id="pref-showSidecarQuotaCard"></label>

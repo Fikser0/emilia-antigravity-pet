@@ -232,8 +232,8 @@
     "icon": "↻",
     "frameMs": 450,
     "frames": [
-      "idle_01.png",
-      "idle_02.png"
+      "spin_01.png",
+      "spin_02.png"
     ],
     "idleAmbient": true,
     "oneShot": true,
@@ -246,8 +246,8 @@
     "icon": "✿",
     "frameMs": 450,
     "frames": [
-      "idle_01.png",
-      "idle_02.png"
+      "wave_01.png",
+      "wave_02.png"
     ],
     "idleAmbient": true,
     "oneShot": true,
@@ -260,8 +260,8 @@
     "icon": "🔧",
     "frameMs": 450,
     "frames": [
-      "coding_01.png",
-      "coding_02.png"
+      "wrench_01.png",
+      "wrench_02.png"
     ],
     "bubbleStyle": "speech"
   },
@@ -272,8 +272,8 @@
     "icon": "✎",
     "frameMs": 450,
     "frames": [
-      "reading_01.png",
-      "reading_02.png"
+      "notes_01.png",
+      "notes_02.png"
     ],
     "bubbleStyle": "speech",
     "idleAmbient": true
@@ -285,8 +285,8 @@
     "icon": "✦",
     "frameMs": 450,
     "frames": [
-      "thinking_01.png",
-      "thinking_02.png"
+      "brainstorm_01.png",
+      "brainstorm_02.png"
     ],
     "bubbleStyle": "thought"
   },
@@ -297,8 +297,8 @@
     "icon": "↕",
     "frameMs": 450,
     "frames": [
-      "sweat_01.png",
-      "sweat_02.png"
+      "dangling_01.png",
+      "dangling_02.png"
     ],
     "bubbleStyle": "burst"
   },
@@ -309,8 +309,8 @@
     "icon": "✧",
     "frameMs": 450,
     "frames": [
-      "done_01.png",
-      "done_02.png"
+      "eat_tokens_01.png",
+      "eat_tokens_02.png"
     ],
     "bubbleStyle": "love",
     "oneShot": true
@@ -322,8 +322,8 @@
     "icon": "👀",
     "frameMs": 450,
     "frames": [
-      "waiting_01.png",
-      "waiting_02.png"
+      "edge_peek_01.png",
+      "edge_peek_02.png"
     ],
     "bubbleStyle": "speech",
     "idleAmbient": true
@@ -335,8 +335,8 @@
     "icon": "⌨",
     "frameMs": 450,
     "frames": [
-      "coding_01.png",
-      "coding_02.png"
+      "holo_desk_01.png",
+      "holo_desk_02.png"
     ],
     "bubbleStyle": "speech"
   },
@@ -347,8 +347,8 @@
     "icon": "❖",
     "frameMs": 450,
     "frames": [
-      "searching_01.png",
-      "searching_02.png"
+      "holo_panels_01.png",
+      "holo_panels_02.png"
     ],
     "bubbleStyle": "speech"
   },
@@ -359,10 +359,65 @@
     "icon": "💢",
     "frameMs": 450,
     "frames": [
-      "sweat_01.png",
-      "sweat_02.png"
+      "pout_turn_01.png",
+      "pout_turn_02.png"
     ],
     "bubbleStyle": "burst",
     "oneShot": true
+  },
+  {
+    "id": "puck",
+    "label": "Summon Puck",
+    "group": "reaction",
+    "icon": "🐾",
+    "frameMs": 450,
+    "frames": [
+      "puck_01.png",
+      "puck_02.png"
+    ],
+    "idleAmbient": true,
+    "oneShot": true,
+    "bubbleStyle": "love"
+  },
+  {
+    "id": "ice_bloom",
+    "label": "Ice Flower",
+    "group": "vibe",
+    "icon": "❄",
+    "frameMs": 450,
+    "frames": [
+      "ice_bloom_01.png",
+      "ice_bloom_02.png"
+    ],
+    "idleAmbient": true,
+    "oneShot": true,
+    "bubbleStyle": "burst"
+  },
+  {
+    "id": "blush",
+    "label": "Shy Blush",
+    "group": "reaction",
+    "icon": "❀",
+    "frameMs": 450,
+    "frames": [
+      "blush_01.png",
+      "blush_02.png"
+    ],
+    "oneShot": true,
+    "bubbleStyle": "love"
+  },
+  {
+    "id": "stretch",
+    "label": "Cozy Stretch",
+    "group": "vibe",
+    "icon": "✧",
+    "frameMs": 450,
+    "frames": [
+      "stretch_01.png",
+      "stretch_02.png"
+    ],
+    "idleAmbient": true,
+    "oneShot": true,
+    "bubbleStyle": "speech"
   }
 ]

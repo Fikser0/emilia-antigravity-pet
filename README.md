@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Gemini-chan" width="104" />
+  <img src="assets/logo.png" alt="Emilia" width="104" />
 </p>
 
-<h1 align="center">Gemini-chan for Google Antigravity</h1>
+<h1 align="center">Emilia for Google Antigravity</h1>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/Code-MIT-7964bd?style=flat-square" alt="Code license MIT" /></a>
@@ -12,23 +12,27 @@
 </p>
 
 <p align="center">
-  She follows your builds, blushes when you pet her, and takes low quota personally.
+  Chibi Emilia (Re:Zero) companion fork of <a href="https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet">OrangeOrcaDraws/gemini-chan-antigravity-pet</a> (v1.1.0).
 </p>
 
 <p align="center">
-  <img src="docs/images/gemini-chan-preview.gif" width="640" alt="Gemini-chan in the Antigravity sidebar and on the desktop, showing live usage meters, headpats, and animated reactions" />
+  <img src="docs/images/emilia-showcase.png" width="760" alt="Emilia states showcase" />
+</p>
+
+<p align="center">
+  <img src="docs/images/emilia-11-upgraded.png" width="760" alt="Upgraded high-res Emilia actions showcase" />
 </p>
 
 ## Highlights
 
-- **Native sidebar + optional floating desktop pet.** Uses Antigravity’s official plugin format (`plugin.json`, six lifecycle hooks in `hooks.json`, and an auxiliary-pane sidecar), plus an optional always-on-top Electron desktop pet. Gemini-chan is an unofficial fan project.
-- **29 WebM animated states.** The sidebar and floating desktop pet share 29 bundled transparent VP9 WebM animations, with PNG frames as fallback.
+- **Native sidebar + optional floating desktop pet.** Uses Antigravity’s official plugin format (`plugin.json`, six lifecycle hooks in `hooks.json`, and an auxiliary-pane sidecar), plus an optional always-on-top Electron desktop pet. Keeps internal plugin ID `gemini-chan` for compatibility with the upstream codebase.
+- **33 high-res WebM animated states.** Upgraded `960×540 @ 30fps` transparent VP9 WebM animations (`alpha_mode=1`) and `1024×1024` RGBA PNG fallback frames, including 4 Re:Zero specials (`puck`, `ice_bloom`, `blush`, `stretch`).
+- **Sidebar FX & physics (`fx.mjs`).** HiDPI `<canvas id="stage-fx">` snowfall and state-reactive particles, 120 Hz spring squash-and-stretch, cursor parallax, head-rub stroking, pet milestones, configurable sidebar size (`Compact` / `Normal` / `Large`), and a quick-interact pill bar.
 - **Live Model Quota & Context (CTX) dual rings.** Tracks your native Gemini and Claude/GPT weekly & 5-hour quotas alongside live per-conversation context usage (`used / limit` & cache hit rate) with zero token cost. Click any quota row in the sidebar to bind the desktop Quota ring, and click either desktop ring to toggle its detail card.
-- **Flexible display modes (including rings-only mode).** Independently toggle **Show Pet**, **Show Quota Ring**, and **Show Context Ring**. Drag the Quota and Context rings independently anywhere on the desktop. Hide the character to keep both rings visible, or hide the rings to keep only Gemini-chan.
-- **English, 简体中文, 繁體中文, and 日本語 built in.** Switch languages from either the sidebar or desktop menu for full UI, menus, meter details, and all 29 action quote pools.
-- **Quiet rainbow-glow bubbles & gentle wind-chime SFX.** Unified dark slate bubbles with a soft Gemini rainbow border announce key task/quota moments without spamming your screen. Optional Web Audio SFX play subtle wind-chime / marimba tones tailored to headpats, work pokes, and task completions.
-- **Interactive reactions & desk toys.** Pet her while idle, poke her while she is working for a quick “busy coding” reaction, or pull out a Feather Wand / Yarn Ball on the desktop. Pin any pose and click **↺ Auto** anytime to resume following Antigravity.
-- **Zero prompt context & easy to extend.** All hook, quota, and context tracking stay local and out of your model prompt. Add custom quotes via `custom-quotes.json` (English, 简体中文, 繁體中文, 日本語) or add new actions in `actions.json`.
+- **Flexible display modes (including rings-only mode).** Independently toggle **Show Pet**, **Show Quota Ring**, and **Show Context Ring**. Drag the Quota and Context rings independently anywhere on the desktop. Hide the character to keep both rings visible, or hide the rings to keep only Emilia.
+- **English, 简体中文, 繁體中文, and 日本語 built in.** Switch languages from either the sidebar or desktop menu for full UI, menus, meter details, and all 33 Emilia quote pools.
+- **Quiet bubbles & gentle wind-chime SFX.** Unified bubbles announce key task/quota moments without spamming your screen. Optional Web Audio SFX play subtle chimes tailored to headpats, work pokes, and task completions.
+- **Zero prompt context & easy to extend.** All hook, quota, and context tracking stay local and out of your model prompt. Add custom quotes via `custom-quotes.json` or add new actions in `actions.json`.
 
 ## Quick Install
 
@@ -37,24 +41,24 @@ Use the **Antigravity desktop app** with sidecar support, **Node.js 22.12 or lat
 ### 1. Install with the CLI · macOS and Linux
 
 ```sh
-agy plugin install https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet
+agy plugin install https://github.com/Fikser0/emilia-antigravity-pet
 ```
 
-Restart Antigravity. In the conversation’s Overview panel, open **Plugins → Gemini-chan** to launch her in the side panel. If the plugin is disabled, run `agy plugin enable gemini-chan` and restart the app.
+Restart Antigravity. In the conversation’s Overview panel, open **Plugins → Emilia** to launch her in the side panel. If the plugin is disabled, run `agy plugin enable gemini-chan` and restart the app.
 
 ### 2. Ask your Antigravity agent · macOS and Linux
 
 Copy this into an Antigravity conversation and approve the terminal command when prompted.
 
 ```text
-Install Gemini-chan by running agy plugin install https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet, then tell me where to open her panel.
+Install Emilia by running agy plugin install https://github.com/Fikser0/emilia-antigravity-pet, then tell me where to open her panel.
 ```
 
 ### 3. Clone and install locally
 
 ```sh
-git clone https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet.git
-cd gemini-chan-antigravity-pet
+git clone https://github.com/Fikser0/emilia-antigravity-pet.git
+cd emilia-antigravity-pet
 ```
 
 **macOS and Linux**
@@ -198,4 +202,4 @@ Character art and updates from [@OrangeOrcaDraws on X](https://x.com/OrangeOrcaD
 
 ## License
 
-Code is [MIT](LICENSE) © 2026 OrangeOrcaDraws. Original character art and previews are available for non-commercial use with credit to @OrangeOrcaDraws. See [LICENSE](LICENSE) for details.
+Code is [MIT](LICENSE) © 2026 OrangeOrcaDraws (forked from [gemini-chan-antigravity-pet](https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet) v1.1.0). Original Gemini-chan artwork is excluded from the MIT grant; this fork replaces all mascot assets and dialogue with unofficial fan-made Emilia (Re:Zero) assets. See [LICENSE](LICENSE) for details.

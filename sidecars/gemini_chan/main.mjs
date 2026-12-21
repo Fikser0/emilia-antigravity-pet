@@ -416,7 +416,7 @@ function browserAppBundle() {
     .replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\b)/gm, '');
   return () => {
     try {
-      const parts = ['i18n.mjs', 'quotes.mjs', 'sfx.mjs', '../../scripts/context-display.mjs',
+      const parts = ['i18n.mjs', 'quotes.mjs', 'sfx.mjs', 'fx.mjs', '../../scripts/context-display.mjs',
         '../../desktop/quote-throttle.mjs', 'app.js']
         .map(file => strip(readFileSync(new URL('./' + file, import.meta.url), 'utf8')));
       const body = '(() => {\n"use strict";\n' + parts.join('\n') + '\n})();\n';
@@ -429,7 +429,7 @@ function browserAppBundle() {
 
 app.page('/', staticFile('./index.html'));
 app.api('/app.js', browserAppBundle(), 'GET');
-for (const file of ['styles.css', 'quotes.mjs', 'i18n.mjs', 'sfx.mjs']) {
+for (const file of ['styles.css', 'quotes.mjs', 'i18n.mjs', 'sfx.mjs', 'fx.mjs']) {
   app.api('/' + file, staticFile('./' + file), 'GET');
 }
 app.api('/actions.json', () => jsonResponse(actionsWithQuotes().actions), 'GET');
@@ -526,7 +526,7 @@ app.api('/api/action/finished', data => {
 });
 app.api('/api/activity', data => snapshot(data, interact()));
 app.api('/api/action', data => {
-  const { action } = data;
+  const { action, oneShot } = data;
   if (action === 'pet') {
     const now = Date.now();
     const current = snapshot(data, now, false);
@@ -539,18 +539,30 @@ app.api('/api/action', data => {
     const reaction = petPokes.react(current.work, now, current.language);
     if (!reaction) return current;
     if (reaction.id === 'petting') {
-      save({ petCount: preferences.petCount + 1 });
-      announce(bubbles, { action: 'petting', interactive: true }, now, current.language);
+      const nextCount = preferences.petCount + 1;
+      save({ petCount: nextCount });
+      if (nextCount % 10 === 0 && actionIds.includes('blush')) {
+        petPokes.reset();
+        manualOneShot = { id: 'blush', until: now + oneShotMs };
+        clips.cancel(now);
+        announce(bubbles, { action: 'blush', interactive: true }, now, current.language);
+      } else {
+        announce(bubbles, { action: 'petting', interactive: true }, now, current.language);
+      }
     } else {
       const text = reaction.reason
         ? (localizedQuotes[current.language] ?? builtInQuotes).pout[reaction.reason] : reaction.text;
       announce(bubbles, { action: reaction.id, text, interactive: true }, now, current.language);
     }
     return { ...snapshot(data, interact(), false), sfxCue: reaction.id === 'petting' ? 'pet' : 'poke' };
-  } else if (oneShotIds.has(action)) {
+  } else if (oneShotIds.has(action) || (oneShot === true && actionIds.includes(action))) {
+    const now = Date.now();
     petPokes.reset();
-    manualOneShot = { id: action, until: Date.now() + oneShotMs };
-    clips.cancel(Date.now());
+    manualOneShot = { id: action, until: now + oneShotMs };
+    clips.cancel(now);
+    const current = snapshot(data, now, false);
+    const bubbles = conversationBubbles(current.conversationId);
+    announce(bubbles, { action, interactive: true }, now, current.language);
   } else if (action === 'auto' || actionIds.includes(action)) {
     manualOneShot = undefined;
     if (!setUnifiedConfig({ autoMode: action === 'auto', pinned: action === 'auto' ? null : action })) {

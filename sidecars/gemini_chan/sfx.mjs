@@ -8,12 +8,24 @@ const notes = {
   })),
   done: [523.25, 659.25, 783.99].map((hz, index) => ({
     hz, at: index * 0.092, length: 0.29, peak: 0.048 - index * 0.004, overtone: 0.15, cutoff: 2350
+  })),
+  ice: [1318.51, 1567.98, 2093, 2637.02].map((hz, index) => ({
+    hz, at: index * 0.065, length: 0.32, peak: 0.032 - index * 0.003, overtone: 0.28, cutoff: 5200
+  })),
+  puck: [880, 1174.66].map((hz, index) => ({
+    hz, at: index * 0.085, length: 0.22, peak: 0.036, overtone: 0.18, cutoff: 3200
+  })),
+  treat: [783.99, 1046.5, 1318.51].map((hz, index) => ({
+    hz, at: index * 0.075, length: 0.24, peak: 0.035, overtone: 0.2, cutoff: 3600
   }))
 };
 
 export function soundForAction(action) {
-  if (action === 'petting') return 'pet';
+  if (action === 'petting' || action === 'blush') return 'pet';
   if (action === 'done' || action === 'proud' || action === 'reset_hype') return 'done';
+  if (action === 'ice_bloom' || action === 'magic') return 'ice';
+  if (action === 'puck') return 'puck';
+  if (action === 'eat_tokens') return 'treat';
   return undefined;
 }
 
