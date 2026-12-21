@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Emilia" width="104" />
+  <img src="assets/states/idle_01.png" alt="Emilia" width="200" />
 </p>
 
 <h1 align="center">Emilia for Google Antigravity</h1>
