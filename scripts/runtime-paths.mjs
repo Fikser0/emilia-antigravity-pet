@@ -2,9 +2,8 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFi
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize, parse, sep } from 'node:path';
 import { languages, normalizeLanguage } from '../sidecars/gemini_chan/i18n.mjs';
-import { isQuotaSelection } from '../sidecars/gemini_chan/quota.mjs';
+import { isWeeklyQuotaSegmentMode, normalizeWeeklyQuotaDays, normalizeWeeklyQuotaSegmentMode, normalizeWeeklyQuotaSegments } from '../sidecars/gemini_chan/quota-format.mjs';
 import { leasedWork } from './pose-scheduler.mjs';
-import { desktopAnchorPoint } from '../desktop/layout.mjs';
 
 // Use the same home-relative path in both processes. Plugin hooks and sidecars
 // receive different environment variables from the host.
@@ -18,20 +17,13 @@ export const runtimeDataDirectory = resolveRuntimeDirectory();
 const runtime = runtimeDataDirectory;
 export const hookStatePath = join(runtime, 'state.json');
 export const settingsPath = join(runtime, 'settings.json');
-export const quotaSelectionPath = join(runtime, 'quota-selection.json');
 export const updateCachePath = join(runtime, 'update-cache.json');
 export const unifiedConfigPath = join(runtime, 'unified-config.json');
-export const desktopToyPath = join(runtime, 'desktop-toy.json');
 const activeConversationPath = join(runtime, 'active-conversation.json');
-export const desktopSettingsPath = join(runtime, 'desktop-settings.json');
 export const customQuotesPath = join(runtime, 'custom-quotes.json');
 export const quotaSnapshotPath = join(runtime, 'quota-snapshot.json');
 export const contextSnapshotPath = join(runtime, 'context-snapshot.json');
 export const quotaRefreshPath = join(runtime, 'quota-refresh.json');
-export const desktopLauncherPath = join(runtime, 'desktop-launcher.json');
-export const desktopPidPath = join(runtime, 'desktop-pet.pid');
-export const desktopQuitPath = join(runtime, 'desktop-pet-quit.json');
-export const desktopRuntimeDir = join(runtime, 'desktop-runtime');
 
 export function readJson(path) {
   try {
@@ -88,102 +80,81 @@ export function updateHookState(conversationId, update, now = Date.now()) {
   });
 }
 
-export function isDesktopSide(side) {
-  return side === 'left' || side === 'right';
-}
-
-export const displayKeys = ['showPet', 'showQuotaRing', 'showContextRing'];
-export const desktopScales = [0.6, 0.8, 1, 1.2, 1.4];
 export const sidebarSizes = ['compact', 'normal', 'large'];
-export const desktopPositionKeys = {
-  character: 'characterPosition', quota: 'quotaRingPosition', context: 'contextRingPosition'
+export const sidebarPalettes = ['auto', 'google', 'native', 'aurora', 'sakura', 'carbon', 'neon', 'helium'];
+export const weeklyQuotaDefaults = {
+  weeklyQuotaSegmentMode: 'schedule',
+  weeklyQuotaDays: [1, 2, 3, 4, 5, 6, 0],
+  weeklyQuotaSegments: 7
 };
-const positionKeys = Object.values(desktopPositionKeys);
-const isPoint = point => Boolean(point && Number.isSafeInteger(point.x) && Number.isSafeInteger(point.y));
-const positions = Object.fromEntries(positionKeys.map(key => [key, null]));
-const ringDisplayModes = ['always', 'click', 'hidden'];
-const isRingDisplay = value => ringDisplayModes.includes(value);
-const allDesktopItems = (1 << displayKeys.length) - 1;
+
 const booleanDefaults = {
-  showPet: true, showQuotaRing: true, showContextRing: true,
-  sfxEnabled: false, showBubble: true, quietBubbles: true, alwaysOnTop: true, showDockIcon: false,
-  showSidecarDesktopControls: true, showSidecarContextCard: true, showSidecarQuotaCard: true, checkUpdates: true, autoMode: true,
-  ignoreReducedMotion: false, ambientSnow: true
+  sfxEnabled: false,
+  showBubble: true,
+  quietBubbles: true,
+  showSidecarContextCard: true,
+  showSidecarApiCard: true,
+  showSidecarQuotaCard: true,
+  showAllModelQuotas: false,
+  checkUpdates: true,
+  autoMode: true,
+  ignoreReducedMotion: false,
+  ambientSnow: true
 };
+
 const pinnableActions = new Set(JSON.parse(readFileSync(new URL('../sidecars/gemini_chan/actions.json', import.meta.url), 'utf8'))
   .filter(action => action.oneShot !== true).map(action => action.id));
+
 const validators = {
   ...Object.fromEntries(Object.keys(booleanDefaults).map(key => [key, value => typeof value === 'boolean'])),
-  ...Object.fromEntries(positionKeys.map(key => [key, value => value === null || isPoint(value)])),
-  language: value => Object.hasOwn(languages, value),
-  side: isDesktopSide,
-  scale: value => desktopScales.includes(value),
+  apiProvider: value => ['auto', 'gemini', 'claude'].includes(value),
+  apiPeriod: value => value === 'weekly' || value === '5h',
+  sidebarPalette: value => sidebarPalettes.includes(value),
   sidebarSize: value => sidebarSizes.includes(value),
-  quotaSelection: isQuotaSelection,
+  language: value => Object.hasOwn(languages, value),
   pinned: value => value === null || pinnableActions.has(value),
-  contextRingMode: value => value === 'percent' || value === 'tokens',
-  quotaRingDisplay: isRingDisplay,
-  contextRingDisplay: isRingDisplay,
-  edgeInset: value => Number.isInteger(value) && value >= 0 && value <= 96
+  weeklyQuotaSegmentMode: isWeeklyQuotaSegmentMode,
+  weeklyQuotaDays: Array.isArray,
+  weeklyQuotaSegments: Number.isInteger,
+  weeklyQuotaSegmentsEnabled: value => typeof value === 'boolean'
 };
+
 const lockWait = new Int32Array(new SharedArrayBuffer(4));
 
-export function desktopMask(config) {
-  return displayKeys.reduce((mask, key, index) => mask | (config[key] ? 1 << index : 0), 0);
-}
-
-function normalizeRingDisplay(mode, visible) {
-  if (!isRingDisplay(mode)) return visible ? 'always' : 'hidden';
-  if (!visible && mode === 'always') return 'hidden';
-  if (visible && mode === 'hidden') return 'always';
-  return mode;
-}
-
 function normalizeConfig(data) {
-  const visibility = Object.fromEntries(Object.entries(booleanDefaults).map(([key, fallback]) =>
+  const booleans = Object.fromEntries(Object.entries(booleanDefaults).map(([key, fallback]) =>
     [key, typeof data?.[key] === 'boolean' ? data[key] : fallback]));
-  const mask = desktopMask(visibility);
-  const savedMask = data?.lastActiveDesktopMask;
   return {
-    ...visibility,
-    quotaRingDisplay: normalizeRingDisplay(data?.quotaRingDisplay, visibility.showQuotaRing),
-    contextRingDisplay: normalizeRingDisplay(data?.contextRingDisplay, visibility.showContextRing),
-    ...Object.fromEntries(positionKeys.map(key => [key, isPoint(data?.[key])
-      ? { x: data[key].x, y: data[key].y } : null])),
+    ...booleans,
+    autoMode: data?.pinned === 'low_quota' && data.autoMode === false ? true : booleans.autoMode,
     pinned: pinnableActions.has(data?.pinned) ? data.pinned : null,
-    lastActiveDesktopMask: mask || (Number.isInteger(savedMask) && savedMask > 0 && savedMask <= allDesktopItems
-      ? savedMask : allDesktopItems),
     language: normalizeLanguage(data?.language),
-    side: isDesktopSide(data?.side) ? data.side : 'left',
-    scale: validators.scale(data?.scale) ? data.scale : 1,
+    apiProvider: validators.apiProvider(data?.apiProvider) ? data.apiProvider : 'auto',
+    apiPeriod: validators.apiPeriod(data?.apiPeriod) ? data.apiPeriod : 'weekly',
+    sidebarPalette: validators.sidebarPalette(data?.sidebarPalette) ? data.sidebarPalette : 'auto',
     sidebarSize: validators.sidebarSize(data?.sidebarSize) ? data.sidebarSize : 'normal',
-    quotaSelection: isQuotaSelection(data?.quotaSelection) ? data.quotaSelection : 'gemini:5h',
-    contextRingMode: validators.contextRingMode(data?.contextRingMode) ? data.contextRingMode : 'percent',
-    edgeInset: validators.edgeInset(data?.edgeInset) ? data.edgeInset : 0,
+    weeklyQuotaSegmentMode: normalizeWeeklyQuotaSegmentMode(data ?? weeklyQuotaDefaults),
+    weeklyQuotaDays: normalizeWeeklyQuotaDays(data?.weeklyQuotaDays ?? weeklyQuotaDefaults.weeklyQuotaDays),
+    weeklyQuotaSegments: normalizeWeeklyQuotaSegments(data?.weeklyQuotaSegments ?? weeklyQuotaDefaults.weeklyQuotaSegments),
     revision: Number.isSafeInteger(data?.revision) && data.revision > 0 ? data.revision : 1
   };
 }
 
-function migrateConfig(path, legacyDesktop, stored) {
+function migrateConfig(path, stored) {
   const directory = dirname(path);
   const presentation = readJson(join(directory, 'presentation.json'));
-  const desktop = readJson(join(directory, 'desktop-settings.json')) ?? legacyDesktop;
   const sidebarData = readJson(join(directory, 'settings.json'));
   const sidebar = sidebarData?.settings;
   const sidebarPinned = sidebar?.autoMode === false && pinnableActions.has(sidebarData?.pinned);
-  const quota = readJson(join(directory, 'quota-selection.json'))?.id;
   return normalizeConfig({
-    ...desktop, ...presentation,
-    autoMode: !sidebarPinned && desktop?.lockAction !== true,
-    pinned: sidebarPinned ? sidebarData.pinned : desktop?.lockAction ? desktop.pinned : null,
-    showContextRing: presentation?.showContextRing ?? desktop?.showContextRing ??
-      readJson(join(directory, 'context-ring.json'))?.visible,
-    language: presentation?.language ?? desktop?.language ?? sidebar?.language,
-    sfxEnabled: presentation?.sfxEnabled ?? desktop?.sfxEnabled ?? sidebar?.sfxEnabled,
-    showBubble: desktop?.showBubble ?? sidebar?.showBubble,
-    quietBubbles: desktop?.quietBubbles ?? sidebar?.quietBubbles,
+    ...presentation,
+    autoMode: !sidebarPinned,
+    pinned: sidebarPinned ? sidebarData.pinned : null,
+    language: presentation?.language ?? sidebar?.language,
+    sfxEnabled: presentation?.sfxEnabled ?? sidebar?.sfxEnabled,
+    showBubble: sidebar?.showBubble,
+    quietBubbles: sidebar?.quietBubbles,
     showSidecarQuotaCard: sidebar?.showQuota,
-    quotaSelection: isQuotaSelection(quota) ? quota : desktop?.quotaWindow === '7d' ? 'gemini:weekly' : 'gemini:5h',
     ...stored
   });
 }
@@ -218,17 +189,17 @@ export function withFileLock(path, write) {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const lock = path + '.lock';
   let fd;
-  const start = Date.now();
+  const deadline = Date.now() + 150;
   for (;;) {
     try {
       fd = openSync(lock, 'wx', 0o600);
       break;
     } catch (error) {
       if (error.code !== 'EEXIST' && !isWindowsLockContention(error)) throw error;
-      const waited = Date.now() - start;
-      if (waited > 50) reclaimLock(lock);
-      if (waited > 150) return false;
-      Atomics.wait(lockWait, 0, 0, 5);
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return false;
+      if (remaining < 100) reclaimLock(lock);
+      Atomics.wait(lockWait, 0, 0, Math.min(5, remaining));
     }
   }
   const owner = fstatSync(fd);
@@ -245,30 +216,43 @@ export function withFileLock(path, write) {
   }
 }
 
-function normalizeStoredConfig(path, stored, legacyDesktop, migratePosition) {
-  const config = normalizeConfig(stored);
-  if (!migratePosition) return config;
-  const legacy = readJson(join(dirname(path), 'desktop-settings.json')) ?? legacyDesktop;
-  if (isPoint(legacy?.position)) {
-    const side = isDesktopSide(legacy.positionSide) ? legacy.positionSide : config.side;
-    config.characterPosition = desktopAnchorPoint(legacy.position, side, config.scale, { showPet: true });
+// Keep daily greetings stable across windows and process restarts.
+export function claimRoutineGreeting(surface, day, scene, path = join(runtime, 'routine-greetings.json')) {
+  if (surface !== 'sidecar' || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+      !['morning', 'late_night'].includes(scene)) return false;
+  try {
+    return withFileLock(path, () => {
+      const stored = readJson(path);
+      const previous = stored?.[surface];
+      const recent = previous?.[scene] ?? [];
+      const dates = Array.isArray(recent) ? recent : [];
+      if (dates.includes(day)) return false;
+      writeJson(path, { ...stored, [surface]: { ...previous, [scene]: [...dates.slice(-6), day] } });
+      return true;
+    });
+  } catch {
+    return false;
   }
-  return config;
 }
 
-export function readUnifiedConfig(path = unifiedConfigPath, legacyDesktop) {
+const configReady = config => Boolean(
+  config &&
+  Object.hasOwn(config, 'autoMode') &&
+  Object.hasOwn(config, 'pinned') &&
+  Object.hasOwn(config, 'showSidecarApiCard') &&
+  !Object.hasOwn(config, 'showPet')
+);
+
+export function readUnifiedConfig(path = unifiedConfigPath) {
   const stored = readJson(path);
-  const ready = config => config && Object.hasOwn(config, 'autoMode') && Object.hasOwn(config, 'pinned');
-  const positionsReady = config => ready(config) && Object.hasOwn(config, 'characterPosition');
-  if (positionsReady(stored)) return normalizeConfig(stored);
-  const migrate = config => normalizeStoredConfig(path, ready(config) ? config : migrateConfig(path, legacyDesktop, config),
-    legacyDesktop, !Object.hasOwn(config ?? {}, 'characterPosition'));
+  if (configReady(stored)) return normalizeConfig(stored);
+  const migrate = config => normalizeConfig(config ? migrateConfig(path, config) : migrateConfig(path, null));
   const migrated = migrate(stored);
   try {
     return withFileLock(path, () => {
       const existing = readJson(path);
-      if (positionsReady(existing)) return normalizeConfig(existing);
-      const next = existing ? migrate(existing) : migrated;
+      if (configReady(existing)) return normalizeConfig(existing);
+      const next = migrate(existing);
       writeJson(path, next);
       return next;
     }) || migrate(readJson(path));
@@ -297,13 +281,13 @@ export function watchUnifiedConfig(onChange, path = unifiedConfigPath) {
 function changeConfig(path, change) {
   return withFileLock(path, () => {
     const stored = readJson(path);
-    const ready = stored && Object.hasOwn(stored, 'pinned');
-    const current = normalizeStoredConfig(path, ready ? stored : migrateConfig(path, undefined, stored), undefined,
-      !Object.hasOwn(stored ?? {}, 'characterPosition'));
+    const ready = configReady(stored);
+    const current = ready ? normalizeConfig(stored) : migrateConfig(path, stored);
     const next = change(current);
-    if (ready && Object.hasOwn(stored, 'characterPosition') && Object.keys(next).every(key =>
-      next[key] === current[key] || (positionKeys.includes(key) && next[key]?.x === current[key]?.x &&
-        next[key]?.y === current[key]?.y))) return true;
+    if (ready && Object.keys(next).every(key => {
+      if (Object.hasOwn(weeklyQuotaDefaults, key)) return JSON.stringify(next[key]) === JSON.stringify(stored[key]);
+      return next[key] === current[key];
+    })) return true;
     writeJson(path, normalizeConfig({ ...current, ...next, revision: stored ? current.revision + 1 : current.revision }));
     return true;
   });
@@ -311,49 +295,22 @@ function changeConfig(path, change) {
 
 export function setUnifiedConfig(patch, path = unifiedConfigPath) {
   const entries = Object.entries(patch ?? {});
-  if (!entries.length || !entries.every(([key, value]) => Object.hasOwn(validators, key) && validators[key](value))) {
+  const next = Object.fromEntries(entries);
+  if (Object.hasOwn(next, 'weeklyQuotaDays')) next.weeklyQuotaDays = normalizeWeeklyQuotaDays(next.weeklyQuotaDays);
+  if (Object.hasOwn(next, 'weeklyQuotaSegments')) next.weeklyQuotaSegments = normalizeWeeklyQuotaSegments(next.weeklyQuotaSegments);
+  if (!entries.length || !Object.entries(next).every(([key, value]) => Object.hasOwn(validators, key) && validators[key](value))) {
     return false;
   }
   return changeConfig(path, current => {
-    const next = { ...patch };
-    for (const [modeKey, boolKey] of [['quotaRingDisplay', 'showQuotaRing'], ['contextRingDisplay', 'showContextRing']]) {
-      if (Object.hasOwn(next, modeKey)) {
-        next[boolKey] = next[modeKey] !== 'hidden';
-      } else if (Object.hasOwn(next, boolKey) && !Object.hasOwn(next, modeKey)) {
-        next[modeKey] = next[boolKey] ? (current[modeKey] === 'click' ? 'click' : 'always') : 'hidden';
-      }
+    if (Object.hasOwn(next, 'weeklyQuotaSegmentsEnabled')) {
+      next.weeklyQuotaSegmentMode ??= normalizeWeeklyQuotaSegmentMode({
+        weeklyQuotaSegmentsEnabled: next.weeklyQuotaSegmentsEnabled,
+        weeklyQuotaSegments: next.weeklyQuotaSegments ?? current.weeklyQuotaSegments
+      });
+      delete next.weeklyQuotaSegmentsEnabled;
     }
     return next;
   });
-}
-
-export function resetDesktopPositions(path = unifiedConfigPath) {
-  return setUnifiedConfig(positions, path);
-}
-
-export function toggleDesktopMask(path = unifiedConfigPath) {
-  return changeConfig(path, current => {
-    const mask = desktopMask(current) ? 0 : current.lastActiveDesktopMask;
-    return Object.fromEntries(displayKeys.map((key, index) => [key, Boolean(mask & (1 << index))]));
-  });
-}
-
-export function readDesktopSide(path = desktopSettingsPath) {
-  return readUnifiedConfig(path === desktopSettingsPath ? unifiedConfigPath : join(dirname(path), 'unified-config.json'),
-    path === desktopSettingsPath ? undefined : readJson(path)).side;
-}
-
-export function setDesktopSide(side, path = desktopSettingsPath) {
-  if (path !== desktopSettingsPath) readDesktopSide(path);
-  return setUnifiedConfig({ side }, path === desktopSettingsPath ? unifiedConfigPath : join(dirname(path), 'unified-config.json'));
-}
-
-export function readQuotaSelection(legacy) {
-  return readUnifiedConfig(unifiedConfigPath, legacy).quotaSelection;
-}
-
-export function setQuotaSelection(id) {
-  return setUnifiedConfig({ quotaSelection: id });
 }
 
 function presentationStore(path) {
@@ -362,19 +319,38 @@ function presentationStore(path) {
 
 export function readPresentation(path) {
   const config = readUnifiedConfig(presentationStore(path));
-  return Object.fromEntries([...displayKeys, 'language', 'sfxEnabled'].map(key => [key, config[key]]));
+  return Object.fromEntries(['language', 'sfxEnabled'].map(key => [key, config[key]]));
+}
+
+const antigravityConfigPath = join(homedir(), '.gemini', 'config', 'config.json');
+let cachedHostTheme = { path: '', mtimeMs: -1, palette: null };
+
+export function detectHostElementPalette(configPath = antigravityConfigPath) {
+  try {
+    const mtimeMs = statSync(configPath).mtimeMs;
+    if (cachedHostTheme.path === configPath && cachedHostTheme.mtimeMs === mtimeMs) {
+      return cachedHostTheme.palette;
+    }
+    const raw = JSON.parse(readFileSync(configPath, 'utf8'));
+    const us = raw?.userSettings ?? {};
+    const isLight = us.themeMode === 'THEME_MODE_LIGHT';
+    const preset = String(
+      (isLight ? (us.pluginThemeLight?.preset ?? us.customThemeSeedsLight?.preset)
+        : (us.pluginThemeDark?.preset ?? us.customThemeSeedsDark?.preset)) ?? ''
+    ).toLowerCase();
+    let palette = null;
+    if (preset.includes('carbon')) palette = 'carbon';
+    else if (preset.includes('neon')) palette = 'neon';
+    else if (preset.includes('helium')) palette = 'helium';
+    cachedHostTheme = { path: configPath, mtimeMs, palette };
+    return palette;
+  } catch {
+    return null;
+  }
 }
 
 export function setPresentation(key, value, path) {
   return setUnifiedConfig({ [key]: value }, presentationStore(path));
-}
-
-export function readContextRing() {
-  return readPresentation().showContextRing;
-}
-
-export function setContextRing(visible) {
-  return setPresentation('showContextRing', visible);
 }
 
 export function isConversationId(id) {
@@ -458,7 +434,17 @@ export function writeAtomic(path, value) {
   try {
     try { writeFileSync(fd, value); }
     finally { closeSync(fd); }
-    renameSync(temporary, path);
+    // A Windows reader can briefly hold the destination open. Keep the
+    // backoff within 75 ms so hook writes can also afford the lock wait.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        renameSync(temporary, path);
+        break;
+      } catch (error) {
+        if (!isWindowsLockContention(error) || attempt >= 5) throw error;
+        Atomics.wait(lockWait, 0, 0, 5 * (attempt + 1));
+      }
+    }
   } finally {
     // A successful rename already removed the temporary filename.
     try { unlinkSync(temporary); } catch {}

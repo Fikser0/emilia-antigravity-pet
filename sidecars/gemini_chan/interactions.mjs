@@ -3,7 +3,6 @@ import { oneShotMs } from './idle.mjs';
 
 const workPokeWindowMs = 2400;
 const idlePokeWindowMs = 6000;
-export const toyCooldownMs = 3200;
 export const wakeTapMs = 400;
 
 export function createSleepTaps() {
@@ -20,6 +19,7 @@ export function createSleepTaps() {
     }
   };
 }
+
 const workLines = {
   coding: "Busy coding, don't poke~",
   thinking: "Shh, I'm thinking…",
@@ -49,18 +49,21 @@ const localizedWork = {
     searching: '手がかり見つけた！ ちょっと待ってね。', reading: '読んでるところだから、ちょっと待って〜。',
     wrench: '待って、ネジはあと半回し！', sweat: 'ひとつずつね〜。',
     holo_desk: 'ちょっと待って、まだ入力中なの！', holo_panels: 'パネルを並べてるから待ってね！'
+  },
+  ko: {
+    coding: '지금 코딩 중이야, 찌르지 마~', thinking: '쉿, 지금 생각 중이야…',
+    searching: '단서를 찾았어! 잠깐만 기다려!', reading: '잠깐만, 지금 읽고 있는 중이야…',
+    wrench: '잠깐, 나사 반 바퀴만 더 조이면 돼!', sweat: '하나씩 차근차근~',
+    holo_desk: '잠깐, 아직 입력 중이야!', holo_panels: '잠깐만, 화면 정리 중이야!'
   }
-};
-
-const toyReplies = {
-  en: { feather: 'Ooh! Catch it!', yarn: 'Ehe, got it!' },
-  zh: { feather: '哇，抓到了！', yarn: '嘿嘿，抓到毛线球啦～' },
-  'zh-TW': { feather: '哇，抓到了！', yarn: '嘿嘿，抓到毛線球啦～' },
-  ja: { feather: 'やった、キャッチ！', yarn: 'えへへ、捕まえた〜！' }
 };
 
 export function isWorking(state) {
   return state === 'sweat' || isWorkPhase(state);
+}
+
+export function isPetting(id) {
+  return id === 'petting';
 }
 
 export function createPetPokes() {
@@ -111,12 +114,26 @@ export function createPetPokes() {
 const outcomes = new Set(['done', 'proud', 'spin', 'error', 'reset_hype']);
 const idlePoses = new Set(['idle', 'low_quota']);
 
-// Foreground and background panes can ask about different conversations in
-// alternating polls. Keep each recent conversation's notice and event history.
-export function createConversationBubbles() {
+export function createDailyGreeting(claim = () => true) {
+  const greeted = new Map();
+  return ({ routine, state, idleEligible, autoMode, work, recovering }) => {
+    const { greetingScene: scene, greetingDateKey: key } = routine ?? {};
+    if (!scene || !key || idleEligible !== true || autoMode === false || work || recovering || !idlePoses.has(state)) return null;
+    const scenes = greeted.get(key) ?? new Set();
+    if (scenes.has(scene) || !claim(key, scene)) return null;
+    scenes.add(scene);
+    greeted.set(key, scenes);
+    if (greeted.size > 2) greeted.delete(greeted.keys().next().value);
+    return { id: 'greeting_' + scene };
+  };
+}
+
+// Keep conversation history separate while sharing the surface's daily greeting limit.
+export function createConversationBubbles(claimGreeting) {
+  const greet = createDailyGreeting(claimGreeting);
   const recent = new Map();
   return id => {
-    const bubbles = recent.get(id) ?? { nextEvent: createEventBubbles(), readyAt: -Infinity };
+    const bubbles = recent.get(id) ?? { nextEvent: createEventBubbles(Math.random, greet), readyAt: -Infinity };
     recent.delete(id);
     recent.set(id, bubbles);
     if (recent.size > 16) recent.delete(recent.keys().next().value);
@@ -124,7 +141,7 @@ export function createConversationBubbles() {
   };
 }
 
-export function createEventBubbles(random = Math.random) {
+export function createEventBubbles(random = Math.random, greet = createDailyGreeting()) {
   let prior;
   let priorTurn;
   let lastOutcome;
@@ -136,7 +153,8 @@ export function createEventBubbles(random = Math.random) {
   let nextIdle;
   let pending = [];
   return ({
-    state, eventId, turnId, bubbleEvents = [], quotaAlert, quotaLow, activityAt, idleEligible = true
+    state, eventId, turnId, bubbleEvents = [], quotaAlert, quotaLow, quotaLabel,
+    activityAt, idleEligible = true, routine, autoMode, work, recovering
   }, now, quiet = true, { enabled = true, ready = true } = {}) => {
     const enqueue = quote => { if (enabled) pending.push({ quote, at: now }); };
     for (const [key, until] of seenEvents) if (until <= now) seenEvents.delete(key);
@@ -165,7 +183,7 @@ export function createEventBubbles(random = Math.random) {
       enqueue({ text: quotaAlert, id: 'low_quota' });
       lastAlert = quotaAlert;
       lastQuotaAt = now;
-    } else if (lowWarning) enqueue({ id: 'low_quota' });
+    } else if (lowWarning) enqueue({ id: 'low_quota', ...(quotaLabel && { prefix: quotaLabel }) });
     if (quotaLow === false) lastAlert = undefined;
 
     if (!enabled || !idleEligible || !idlePoses.has(state)) nextIdle = undefined;
@@ -178,56 +196,10 @@ export function createEventBubbles(random = Math.random) {
     }
     if (!enabled) pending = [];
     else pending = pending.filter(item => now - item.at < 12_000);
-    if (ready) return pending.shift()?.quote ?? null;
-    return null;
-  };
-}
-
-export const toyKinds = ['feather', 'yarn'];
-
-export function createToyPlay(random = Math.random) {
-  let kind = null;
-  let action = null;
-  let until = 0;
-  let nextPlay = 0;
-  let nextQuote = 0;
-  let burst = 0;
-  let lastAction;
-  return {
-    get kind() { return kind; },
-    get burst() { return burst; },
-    get playbackToken() { return action ? 'toy:' + burst : undefined; },
-    select(value) {
-      if (value === kind || (value !== null && !toyKinds.includes(value))) return;
-      kind = value;
-      action = null;
-      until = 0;
-      nextPlay = 0;
-    },
-    approach(state, now, manual = false, language = 'en') {
-      if (!kind || state !== 'idle') return null;
-      const reply = (toyReplies[language] ?? toyReplies.en)[kind];
-      if (now < nextPlay || action && now < until) return null;
-      const pool = kind === 'feather' ? ['spin', 'magic', 'running', 'proud'] : ['running', 'spin'];
-      const choices = pool.filter(id => id !== lastAction);
-      action = choices[Math.floor(random() * choices.length)];
-      lastAction = action;
-      until = now + oneShotMs;
-      nextPlay = now + (kind === 'feather' ? toyCooldownMs : 6800);
-      burst++;
-      const text = manual || now >= nextQuote ? reply : '';
-      if (text) nextQuote = now + 24_000;
-      return { action, text };
-    },
-    finish(token, now) {
-      if (token === undefined || token !== this.playbackToken) return false;
-      nextPlay = Math.max(nextPlay, now + toyCooldownMs);
-      action = null;
-      return true;
-    },
-    resolve(state, now) {
-      if (state !== 'idle' || now >= until) action = null;
-      return action;
+    if (ready && enabled) {
+      const greeting = !pending.length && greet({ routine, state, idleEligible, autoMode, work, recovering });
+      return greeting || pending.shift()?.quote || null;
     }
+    return null;
   };
 }

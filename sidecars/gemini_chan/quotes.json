@@ -286,6 +286,16 @@
     "Lesser spirits say our next build looks lucky.",
     "Remember to rest your eyes between big commits."
   ],
+  "greetings": {
+    "morning": [
+      "Good morning! Ready to do our best today?",
+      "Morning! Puck and I brewed a fresh cup of tea for you."
+    ],
+    "late_night": [
+      "It's getting late… don't forget to rest soon, okay?",
+      "Still awake? Even spirits need a good night's sleep."
+    ]
+  },
   "pout": {
     "work": "Hmph! You made me lose my place!",
     "idle": "Hmph! Stop poking me, you'll mess up my hair!"

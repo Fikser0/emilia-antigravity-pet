@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "gemini-chan",
   "displayName": "Emilia",
-  "version": "1.1.0",
-  "description": "An interactive 2D chibi Emilia (Re:Zero) companion for Antigravity — native sidebar and floating desktop pet with 33 WebM animations, live Model Quota & Context (CTX) dual rings (including rings-only mode), English / 简体中文 / 繁體中文 / 日本語 support, gentle wind-chime SFX, and playful toys.",
+  "version": "2.1.0",
+  "description": "An interactive 2D chibi Emilia (Re:Zero) sidebar companion for Antigravity — 33 WebM animations, snowfall & spring FX, live Context (CTX), API-equivalent value & cache savings, Model Quotas with weekly pace guides, auto-syncing Antigravity themes, and English / 简体中文 / 繁體中文 / 日本語 / 한국어 support.",
   "logo": "assets/logo.png",
   "author": {
     "name": "OrangeOrcaDraws",
@@ -11,8 +11,8 @@
   },
   "repository": "https://github.com/Fikser0/emilia-antigravity-pet",
   "suggestedPrompts": [
-    "How do I open the Emilia sidebar and floating desktop pet?",
-    "How do I switch Emilia to rings-only mode or change the language?",
-    "How do I bind the desktop Quota ring and view live Context (CTX) usage?"
+    "How do I open the Emilia sidebar panel?",
+    "How do I check API-equivalent value and cache savings?",
+    "How do I change Emilia's color theme, weekly quota segments, or language?"
   ]
 }

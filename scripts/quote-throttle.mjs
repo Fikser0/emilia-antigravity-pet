@@ -1,6 +1,12 @@
 export const minDisplayMs = 5000;
 export const bubbleDurationMs = 6200;
 
+// Most bundled clips leave headroom above Emilia's hair. Jumping poses need that space.
+const raisedPoses = new Set(['done', 'petting', 'reset_hype', 'brainstorm', 'sleeping', 'eat_tokens', 'dangling', 'puck', 'ice_bloom']);
+export function hasBubbleRoom(action) {
+  return Boolean(action?.video) && !raisedPoses.has(action.id);
+}
+
 export function bubbleRemaining(expiresAt, now = Date.now()) {
   return expiresAt > now ? Math.max(minDisplayMs, expiresAt - now) : 0;
 }

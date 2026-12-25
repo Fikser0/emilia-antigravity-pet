@@ -1,3 +1,5 @@
+import { evaluateRoutine, pickRoutineAmbient, resolveSleepEdgeClip } from '../../scripts/routine.mjs';
+
 export const oneShotMs = 5500;
 // Covers a cold asset load, a full five-second clip and the receipt round trip.
 export const clipTimeoutMs = 12_000;
@@ -39,7 +41,7 @@ const napAfterMs = 5 * 60_000;
 const playsOnce = action => Boolean(action?.video || action?.oneShot);
 
 export function createIdleCycle(actions, random = Math.random) {
-  const vibes = actions.filter(action => action.idleAmbient);
+  let vibes = actions.filter(action => action.idleAmbient);
   let lastActivity;
   let nextVibe;
   let vibeUntil = 0;
@@ -47,9 +49,10 @@ export function createIdleCycle(actions, random = Math.random) {
   let sequence = 0;
   let previousVibe;
 
-  function idleState(now, activityAt, ambientChatter, lowQuota) {
+  function idleState(now, activityAt, ambientChatter, {
+    routine = evaluateRoutine(new Date(now)), quotaTier
+  } = {}) {
     if (now - activityAt >= napAfterMs) return 'sleeping';
-    if (lowQuota) return 'low_quota';
     if (!ambientChatter || !vibes.length) return 'idle';
 
     if (lastActivity !== activityAt) {
@@ -58,9 +61,11 @@ export function createIdleCycle(actions, random = Math.random) {
       vibeUntil = 0;
     }
     if (now >= nextVibe) {
-      const choices = vibes.filter(action => action.id !== previousVibe);
-      const pool = choices.length ? choices : vibes;
-      vibe = pool[Math.floor(random() * pool.length)];
+      vibe = pickRoutineAmbient(vibes, { routine, quotaTier, lastActionId: previousVibe }, random);
+      if (!vibe) {
+        nextVibe = now + quietPeriod(random);
+        return 'idle';
+      }
       previousVibe = vibe.id;
       sequence++;
       vibeUntil = now + (vibe.video ? clipTimeoutMs : vibe.oneShot ? oneShotMs : 8_000 + random() * 4_000);
@@ -69,6 +74,13 @@ export function createIdleCycle(actions, random = Math.random) {
     return now < vibeUntil ? vibe.id : 'idle';
   }
 
+  idleState.setActions = actions => {
+    vibes = actions.filter(action => action.idleAmbient);
+    if (vibe) {
+      vibe = vibes.find(action => action.id === vibe.id);
+      if (!vibe) vibeUntil = 0;
+    }
+  };
   idleState.clipKey = id => vibe?.id === id && playsOnce(vibe) ? sequence : undefined;
   idleState.isVideo = id => Boolean(vibe?.video && vibe.id === id);
   idleState.finish = (id, now, key = sequence) => {
@@ -78,6 +90,16 @@ export function createIdleCycle(actions, random = Math.random) {
     }
   };
   return idleState;
+}
+
+// Track base poses independently of one-shots so a transition is offered only once.
+export function createSleepEdges() {
+  let previous;
+  return (state, { eligible = true, ...context }) => {
+    const clip = eligible && previous !== undefined ? resolveSleepEdgeClip(previous, state, context) : null;
+    previous = eligible ? state : undefined;
+    return clip;
+  };
 }
 
 // Hook one-shots have stable event IDs. An ended receipt cannot consume a newer event.

@@ -1,5 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { modelSlug, resolveHookAppDataDir } from './context-engine.mjs';
 import { isConversationId, updateHookState } from './runtime-paths.mjs';
 import { hookWorkPhase, toolWorkPhase, workPoseMs } from './pose-scheduler.mjs';
 
@@ -20,9 +22,10 @@ function nextState(payload, previous, now) {
   const id = payload.conversationId ?? payload.conversation_id;
   const conversationId = isConversationId(id) ? id : null;
   const eventId = randomUUID();
-  const contextActivity = conversationId && contextEvents.has(event)
-    ? { conversationId, updatedAt: now, eventId } : previous?.contextActivity;
   const old = previous?.conversationId === conversationId ? previous : null;
+  const appDataDir = resolveHookAppDataDir(payload) ?? old?.appDataDir ?? null;
+  const contextActivity = conversationId && contextEvents.has(event)
+    ? { conversationId, updatedAt: now, eventId, ...(appDataDir && { appDataDir }) } : previous?.contextActivity;
   const rawTool = payload.toolCall?.name;
   const tool = typeof rawTool === 'string' && /^[\w.:/-]{1,160}$/.test(rawTool)
     ? rawTool.toLowerCase().replace(/^(?:client:|mcp:[^:]+:|default_api:|cortex_step_type_)+/, '') : null;
@@ -32,8 +35,18 @@ function nextState(payload, previous, now) {
     : (event !== 'PreToolUse' && previousWork) || 'thinking';
   const stopReason = String(payload.terminationReason || '').toUpperCase()
     .replace(/^EXECUTOR_TERMINATION_REASON_/, '');
+  const rootId = payload.rootConversationId ?? payload.root_conversation_id;
+  const parentId = payload.parentConversationId ?? payload.parent_conversation_id;
+  const isChild = Boolean(parentId || payload.isSubagent === true || (rootId && rootId !== conversationId));
+  const mainConversation = isChild ? false : isConversationId(rootId) && rootId === conversationId ? true : old?.mainConversation;
+  const modelEvent = event === 'SessionStart' || event === 'PreInvocation';
+  const normalizedModel = modelEvent && typeof payload.modelName === 'string' ? modelSlug(payload.modelName) : '';
+  const storedModel = mainConversation === false ? undefined : modelEvent
+    ? (normalizedModel || undefined) : (old?.appDataDir ?? null) === appDataDir ? old?.modelSlug : undefined;
   const state = {
-    conversationId, contextActivity, event, state: 'idle', tool: null, updatedAt: now, eventId,
+    ...(conversationId && storedModel && { modelSlug: storedModel }),
+    ...(conversationId && mainConversation !== undefined && { mainConversation }),
+    conversationId, ...(appDataDir && { appDataDir }), contextActivity, event, state: 'idle', tool: null, updatedAt: now, eventId,
     turnId: old?.turnId ?? null,
     turnStartedAt: old?.turnStartedAt ?? null,
     turnToolCount: old?.turnToolCount ?? 0,
@@ -98,14 +111,25 @@ function nextState(payload, previous, now) {
   }
 }
 
-// Observer only. Stdin is consumed but prompt text, tool args and results
-// are never persisted, and every execution exits without stdout.
-try {
-  const payload = JSON.parse(readFileSync(0, 'utf8'));
-  if (contextEvents.has(payload.hookEventName)) {
-    const now = Date.now();
-    updateHookState(payload.conversationId ?? payload.conversation_id, previous => nextState(payload, previous, now), now);
+const isDirectCli = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
   }
-} catch {
-  // Hooks remain silent even when input is invalid or storage is unavailable.
+})();
+
+if (isDirectCli) {
+  // Observer only. Stdin is consumed but prompt text, tool args and results
+  // are never persisted, and every execution exits without stdout.
+  try {
+    const payload = JSON.parse(readFileSync(0, 'utf8'));
+    if (contextEvents.has(payload.hookEventName)) {
+      const now = Date.now();
+      updateHookState(payload.conversationId ?? payload.conversation_id, previous => nextState(payload, previous, now), now);
+    }
+  } catch {
+    // Hooks remain silent even when input is invalid or storage is unavailable.
+  }
 }

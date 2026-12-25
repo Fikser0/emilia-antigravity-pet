@@ -1,31 +1,33 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync, watchFile } from 'node:fs';
-import { dirname, extname, join } from 'node:path';
+import { extname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createDesktopController } from '../../scripts/desktop-pet.mjs';
-import { createPoseScheduler, isWorkRecovering, leasedWork } from '../../scripts/pose-scheduler.mjs';
-import { bubbleDurationMs, minDisplayMs } from '../../desktop/quote-throttle.mjs';
 import { SidecarApp, Response } from 'sidecar_sdk';
-import { findHostAppDataDir } from '../../scripts/context-engine.mjs';
+import { evaluateRoutine } from '../../scripts/routine.mjs';
+import { createPoseScheduler, isWorkRecovering, leasedWork, workRotation } from '../../scripts/pose-scheduler.mjs';
+import { bubbleDurationMs, minDisplayMs } from '../../scripts/quote-throttle.mjs';
+import { findAppDataDirs, findHostAppDataDir, modelSlug } from '../../scripts/context-engine.mjs';
+import { createCycleApiValueReader, matchesPoolFamily } from '../../scripts/api-value.mjs';
 import {
-  countRunningHookSessions, customQuotesPath, hookStatePath, quotaRefreshPath, quotaSnapshotPath, isConversationId,
-  desktopMask, desktopRuntimeDir, desktopToyPath, displayKeys, readActiveConversation, readContextSnapshot, readHookState, readUnifiedConfig, reportVisibleConversation,
-  readJson, readRegularText, setUnifiedConfig, settingsPath, toggleDesktopMask, withFileLock, writeAtomic, writeContextSnapshot, writeJson
+  claimRoutineGreeting, countRunningHookSessions, customQuotesPath, detectHostElementPalette, hookStatePath,
+  isConversationId, quotaRefreshPath, quotaSnapshotPath, readActiveConversation, readContextSnapshot, readHookState,
+  readJson, readRegularText, readUnifiedConfig, reportVisibleConversation, runtimeDataDirectory, setUnifiedConfig,
+  settingsPath, withFileLock, writeAtomic, writeContextSnapshot, writeJson
 } from '../../scripts/runtime-paths.mjs';
 import { createContextSource } from './context.mjs';
 import { createConversationBubbles, createPetPokes, createSleepTaps, isWorking } from './interactions.mjs';
-import { createClipPlayback, createHookOneShots, createIdleCycle, oneShotMs } from './idle.mjs';
+import { createClipPlayback, createHookOneShots, createIdleCycle, createSleepEdges, oneShotMs } from './idle.mjs';
 import { resolveVideo, withVideo } from './video-assets.mjs';
+import { quotaName } from './i18n.mjs';
 import { mergeLocalizedQuotes } from './quotes.mjs';
 import { completionCue, soundForAction } from './sfx.mjs';
-import { formatCountdown, formatPercent } from './quota-format.mjs';
-import { emptyQuota, freshQuota, quotaGroups, quotaPool, quotaRefreshIntervalMs, quotaSignals } from './quota.mjs';
+import { formatCountdown, formatPercent, weeklyQuotaMeter } from './quota-format.mjs';
+import { boundQuotaTier, emptyQuota, freshQuota, quotaGroups, quotaPool, quotaRefreshIntervalMs, quotaSignals } from './quota.mjs';
 import { fetchAgyQuota } from './quota-client.mjs';
 import { createUpdateChecker } from './update-checker.mjs';
 
 try {
-  const runtimeDir = dirname(desktopRuntimeDir);
-  writeAtomic(join(runtimeDir, 'node-path'), process.execPath + '\n');
+  writeAtomic(join(runtimeDataDirectory, 'node-path'), process.execPath + '\n');
 } catch {}
 
 if (process.platform === 'win32') {
@@ -45,43 +47,25 @@ const builtInQuotes = readConfig('./quotes.json');
 const localizedQuotes = {
   zh: readConfig('./quotes-zh.json'),
   'zh-TW': readConfig('./quotes-zh-TW.json'),
-  ja: readConfig('./quotes-ja.json')
+  ja: readConfig('./quotes-ja.json'),
+  ko: readConfig('./quotes-ko.json')
 };
 const actionIds = actions.map(action => action.id);
+const availableActionIds = new Set(actionIds);
 const videoDirectory = fileURLToPath(new URL('../../assets/videos/', import.meta.url));
-const idleState = createIdleCycle(actions.map(action => withVideo(videoDirectory, action)));
+const actionsWithVideo = actions.map(action => withVideo(videoDirectory, action));
+const actionsById = new Map(actionsWithVideo.map(action => [action.id, action]));
+const rotation = workRotation(actionsWithVideo);
+const idleState = createIdleCycle(actionsWithVideo);
 let schedulePose = createPoseScheduler();
 const hookOneShots = createHookOneShots();
 const oneShotIds = new Set(actions.filter(action => action.oneShot).map(action => action.id));
-const desktopPet = createDesktopController(fileURLToPath(new URL('../../desktop/', import.meta.url)), { hostPid: process.ppid });
-let desktopTransition = 0;
-let desktopHint = '';
-let desktopTarget;
-
-function desktopStatus() {
-  const status = desktopPet.status();
-  return { ...status, active: desktopTarget ?? status.running, hint: desktopHint };
-}
-
-function reconcileDesktop(config) {
-  const transition = ++desktopTransition;
-  desktopHint = '';
-  desktopTarget = desktopMask(config) !== 0;
-  const operation = desktopTarget ? desktopPet.ensureRunning() : desktopPet.ensureStopped();
-  void operation.then(result => {
-    if (transition === desktopTransition) desktopHint = result.hint || '';
-  }).catch(() => {
-    if (transition === desktopTransition) desktopHint = 'Could not reach the desktop pet controls. Try again.';
-  }).finally(() => {
-    if (transition === desktopTransition) desktopTarget = undefined;
-  });
-}
 
 function actionsWithQuotes() {
   const quoteBooks = mergeLocalizedQuotes(actionIds, builtInQuotes, localizedQuotes, readJson(customQuotesPath));
   const { states, ambient } = quoteBooks.en;
   return {
-    actions: actions.map(action => ({ ...withVideo(videoDirectory, action), quotes: states[action.id] })),
+    actions: actionsWithVideo.map(action => ({ ...action, quotes: states[action.id] })),
     ambient, quoteBooks
   };
 }
@@ -91,8 +75,16 @@ let preferences = {
   petCount: Number.isSafeInteger(saved?.petCount) && saved.petCount >= 0 ? saved.petCount : 0
 };
 const contextSource = createContextSource({ pollMs: 750 });
+const cycleApiValue = createCycleApiValueReader({
+  findBrains: () => {
+    const scoped = findHostAppDataDir();
+    return (scoped ? [scoped] : findAppDataDirs()).map(dir => join(dir, 'brain'));
+  },
+  normalizeModel: modelSlug
+});
 const hostAppDataDir = findHostAppDataDir();
-const conversationBubbles = createConversationBubbles();
+const conversationBubbles = createConversationBubbles((greetingDateKey, scene) =>
+  claimRoutineGreeting('sidecar', greetingDateKey, scene));
 const sleepTaps = createSleepTaps();
 const petPokes = createPetPokes();
 let visibleConversation;
@@ -100,6 +92,7 @@ let sleepyTapCount = 0;
 const noticeStream = randomUUID();
 let noticeId = 0;
 const clips = createClipPlayback();
+let sleepEdges = createSleepEdges();
 let finishedReset;
 let finishedError;
 let lastWorkAt = 0;
@@ -166,7 +159,6 @@ function refreshConversations(stored = readJson(hookStatePath)) {
 function publishQuotaSnapshot() {
   if (!quotaChecked) return;
   try {
-    const running = desktopPet.status().running;
     withFileLock(quotaSnapshotPath, () => {
       const now = Date.now();
       const { updatedAt = 0, ...previous } = readJson(quotaSnapshotPath) ?? {};
@@ -183,12 +175,21 @@ function publishQuotaSnapshot() {
         quota = lastAvailableQuota = selectedQuota;
         quotaUpdatedAt = selectedAt;
       }
-      if (!running && JSON.stringify(previous) === JSON.stringify(snapshot)) return;
+      if (JSON.stringify(previous) === JSON.stringify(snapshot)) return;
       writeJson(quotaSnapshotPath, { ...snapshot, updatedAt: Math.max(updatedAt, now) });
     });
   } catch {
     // A storage failure should not interrupt the native pane.
   }
+}
+
+function activeQuotaStatus(currentQuota, activeProvider) {
+  const family = activeProvider === 'claude' ? 'claude' : 'gemini';
+  const candidates = [family + ':5h', family + ':weekly']
+    .map(id => boundQuotaTier(currentQuota, id))
+    .filter(status => status.fraction !== null);
+  if (!candidates.length) return { tier: 'normal', low: false, fraction: null, poolLabel: undefined };
+  return candidates.sort((a, b) => a.fraction - b.fraction)[0];
 }
 
 function requestedConversation(data) {
@@ -210,7 +211,10 @@ function contextFor(data, hook, now, activate = false) {
   const id = paneConversation(data);
   const activeHook = isConversationId(hook?.conversationId) ? hook : hook?.contextActivity;
   const selected = id === undefined ? readActiveConversation(undefined, undefined, now) : id;
-  const target = contextSource.select(selected, activeHook, hostAppDataDir);
+  const hookAppDataDir = id === undefined && typeof activeHook?.appDataDir === 'string' &&
+    isAbsolute(activeHook.appDataDir) && (!selected || activeHook.conversationId === selected)
+    ? activeHook.appDataDir : undefined;
+  const target = contextSource.select(selected, activeHook, hookAppDataDir ?? hostAppDataDir);
   const activity = activeHook?.eventId ?? activeHook?.updatedAt;
   const activatedAt = data?.activatedAt ?? now;
   const newActivation = activate && (lastContextActivation?.id !== id ||
@@ -222,7 +226,6 @@ function contextFor(data, hook, now, activate = false) {
       activatedAt, appDataDir: target.appDataDir
     }, undefined, now);
     if (foreground) lastContextActivation = { id, activatedAt };
-    // An inactive pane may render its own context without replacing the desktop's copy.
     const leasedId = readActiveConversation(undefined, undefined, now);
     const mayPublish = foreground ? leasedId === id : id === undefined && leasedId === undefined;
     const stored = mayPublish && readContextSnapshot(undefined, now);
@@ -246,6 +249,7 @@ function snapshot(data, now = Date.now(), announceEvents = true, context) {
     manualOneShot = undefined;
     visibleConversation = conversation;
     schedulePose = createPoseScheduler();
+    sleepEdges = createSleepEdges();
     sleepTaps.reset();
     petPokes.reset();
     lastWorkAt = 0;
@@ -256,6 +260,16 @@ function snapshot(data, now = Date.now(), announceEvents = true, context) {
   const stoppedWithError = hook?.event === 'Stop' && hook.state === 'error' && now - hook.updatedAt < 6000;
   const activityAt = Math.max(lastActivity, lastWorkAt, foreground === undefined ? lastBusy : 0, hook?.updatedAt || 0);
   const presentation = readUnifiedConfig();
+  const routine = evaluateRoutine(new Date(now));
+  context ??= contextFor(data, hook, now);
+  const apiModel = conversation && context?.conversationId === conversation && context.model ||
+    (conversation && hook?.conversationId === conversation && hook.modelSlug) || '';
+  const activeProvider = ['gemini', 'claude'].find(family => matchesPoolFamily(apiModel, family)) ?? null;
+  const apiFamily = presentation.apiProvider === 'auto' ? activeProvider : presentation.apiProvider;
+  const apiValue = conversation && context?.conversationId === conversation && context.apiValue
+    ? presentation.apiProvider === 'auto' ? context.apiValue : context.apiByProvider?.[apiFamily] ?? null
+    : null;
+  const apiCycleId = apiFamily ? apiFamily + ':' + presentation.apiPeriod : null;
   const { petCount } = preferences;
   const pinned = presentation.pinned ?? 'idle';
   const settings = {
@@ -266,17 +280,18 @@ function snapshot(data, now = Date.now(), announceEvents = true, context) {
   if (bubbles.notice && (bubbles.notice.language !== language ||
       !settings.showBubble && !bubbles.notice.interactive)) bubbles.notice = undefined;
   const currentQuota = freshQuota(quota, quotaUpdatedAt, now);
-  const quotaLow = quotaSignals(emptyQuota, currentQuota).low;
+  const { low: quotaLow, tier: quotaTier, poolLabel } = activeQuotaStatus(currentQuota, activeProvider);
   const globalBusy = foreground === undefined && activeCount > 0;
   const followTask = settings.autoMode || pinned === 'sleeping' && Boolean(hookWork);
   const error = followTask && hook?.errorUntil > now;
+  const recovering = isWorkRecovering(hook, now);
   let state = 'idle';
   if (!followTask) state = pinned;
   else if (error && finishedError !== hook.errorUntil) state = 'error';
   else if (hookOneShot) state = hookOneShot.state;
   else if (resetUntil > now && finishedReset !== resetUntil) state = 'reset_hype';
   else if (hookWork || (!stoppedWithError && globalBusy)) state = hookWork || 'thinking';
-  else if (!clips.active) state = idleState(now, activityAt, true, quotaLow);
+  else state = idleState(now, activityAt, !clips.active && !recovering, { routine, quotaTier });
   const work = followTask ? hookWork || (globalBusy && !stoppedWithError ? 'thinking' : null)
     : isWorking(pinned) ? pinned : null;
   const poke = petPokes.resolve(work, now);
@@ -289,19 +304,24 @@ function snapshot(data, now = Date.now(), announceEvents = true, context) {
     eventId: hook?.eventId,
     turnId: settings.autoMode && hookWork ? hook.turnId : undefined,
     bubbleEvents: settings.autoMode ? hook?.bubbleEvents : undefined,
-    quotaLow, activityAt,
-    idleEligible: settings.autoMode && !clips.active && !manualOneShot
+    quotaLow, quotaLabel: poolLabel && quotaName(language, poolLabel),
+    activityAt, routine, work, recovering, autoMode: settings.autoMode,
+    idleEligible: settings.autoMode && !clips.active && !manualOneShot && !taskState
   }, now, settings.quietBubbles, {
     enabled: settings.showBubble,
     ready: !poke?.token && announceEvents && now >= bubbles.readyAt
   });
-  if (announcement) announce(bubbles, { action: announcement.id, text: announcement.text, ambient: announcement.ambient }, now, language);
-  const autoPose = schedulePose(state, now, {
-    work: followTask && isWorking(state) ? work : null, immediate: !followTask,
-    recovering: isWorkRecovering(hook, now)
-  });
+  if (announcement) {
+    const { id, text, prefix, ambient } = announcement;
+    announce(bubbles, { action: id, text, prefix, ambient }, now, language);
+  }
   if (manualOneShot?.until <= now || error) manualOneShot = undefined;
   if (error) petPokes.reset();
+  const sleepEdge = sleepEdges(state, {
+    routine, hasActiveWork: Boolean(hookWork || globalBusy), availableActionIds,
+    eligible: settings.autoMode && !recovering && !error && !work && !hookOneShot?.token &&
+      state !== 'reset_hype' && !poke && !manualOneShot
+  });
   let candidate;
   if (error && finishedError !== hook.errorUntil) {
     const until = hook.errorUntil;
@@ -319,16 +339,26 @@ function snapshot(data, now = Date.now(), announceEvents = true, context) {
   } else if (state === 'reset_hype' && settings.autoMode) {
     const reset = resetUntil;
     candidate = { id: state, key: 'reset:' + reset, complete: () => { finishedReset = reset; } };
-  } else if (settings.autoMode && !taskState && state === autoPose) {
-    const key = idleState.clipKey(autoPose);
+  } else if (sleepEdge && !clips.active) {
+    candidate = { id: sleepEdge, key: {}, sleepEdge: true };
+  } else if (settings.autoMode && !taskState) {
+    const key = idleState.clipKey(state);
     if (key !== undefined) {
-      candidate = { id: autoPose, key: 'ambient:' + key, ambientVideo: idleState.isVideo(autoPose),
-        complete: at => idleState.finish(autoPose, at, key) };
+      const ambientAction = state;
+      candidate = { id: ambientAction, routineAmbient: true, key: 'ambient:' + key, ambientVideo: idleState.isVideo(ambientAction),
+        complete: at => idleState.finish(ambientAction, at, key) };
     }
   }
+  const previousClip = clips.active;
   const clip = clips.resolve(candidate, now, {
-    interrupt: candidate?.id === 'error' && clips.active?.key !== candidate.key ||
-      poke?.id === 'pout_turn' && ['sweat', 'petting'].includes(clips.active?.id)
+    interrupt: candidate?.id === 'error' && previousClip?.key !== candidate.key ||
+      Boolean(poke && previousClip?.key !== poke.token) ||
+      previousClip?.routineAmbient && (!settings.autoMode || manualOneShot || state === 'reset_hype') ||
+      previousClip?.sleepEdge && (work || recovering || hookOneShot?.token || !settings.autoMode || manualOneShot || state === 'reset_hype')
+  });
+  const autoPose = schedulePose(state, now, {
+    work: followTask && isWorking(state) ? work : null, immediate: !followTask,
+    recovering, covered: Boolean(clip), rotation
   });
   state = clip?.id ?? (candidate && candidate.id === autoPose ? 'idle' : autoPose);
   if (state !== 'sleeping') {
@@ -337,16 +367,23 @@ function snapshot(data, now = Date.now(), announceEvents = true, context) {
   }
   return {
     state, work, pinned, petCount, sleepyTapCount, settings, activeCount,
+    action: actionsById.get(state) ?? actionsById.get('idle'),
     conversationId: conversation, noticeStream,
     notice: bubbles.notice?.expiresAt > now ? bubbles.notice : null,
-    language, display: presentation, completion, showContext: presentation.showSidecarContextCard,
+    language, display: presentation, hostPalette: detectHostElementPalette(), completion,
+    showContext: presentation.showSidecarContextCard,
+    showApiValue: presentation.showSidecarApiCard,
     update: updates.available(presentation.checkUpdates),
-    context: context ?? contextFor(data, hook, now),
+    context,
+    apiValue, activeProvider,
+    apiCycleId,
+    apiValueCycle: apiCycleId && cycleApiValue.read(
+      apiCycleId, quotaPool(currentQuota, apiCycleId),
+      now, conversation, context?.etag
+    ),
     oneShotToken: clip?.token,
     ambientVideo: clip?.ambientVideo === true,
-    desktopPet: desktopStatus(),
-    desktopSide: presentation.side,
-    quotaSelection: presentation.quotaSelection,
+    immediateAction: Boolean(clip && poke && clip.key === poke.token),
     quota: {
       available: currentQuota.available,
       groups: quotaGroups.map(({ name, entries }) => ({
@@ -357,7 +394,8 @@ function snapshot(data, now = Date.now(), announceEvents = true, context) {
             id, period,
             fraction: pool?.fraction ?? null,
             percentage: pool ? formatPercent(pool.fraction) : '—',
-            countdown: formatCountdown(pool?.resetTime, now, language)
+            countdown: formatCountdown(pool?.resetTime, now, language),
+            meter: weeklyQuotaMeter({ id, fraction: pool?.fraction, resetTime: pool?.resetTime }, presentation, now)
           };
         })
       }))
@@ -371,7 +409,6 @@ function snapshot(data, now = Date.now(), announceEvents = true, context) {
 }
 
 function save(patch) {
-  // Migrate shared keys before replacing the old sidebar preferences.
   readUnifiedConfig();
   const next = { ...preferences, ...patch };
   writeJson(settingsPath, next);
@@ -416,9 +453,11 @@ function browserAppBundle() {
     .replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\b)/gm, '');
   return () => {
     try {
-      const parts = ['i18n.mjs', 'quotes.mjs', 'sfx.mjs', 'fx.mjs', '../../scripts/context-display.mjs',
-        '../../desktop/quote-throttle.mjs', 'app.js']
-        .map(file => strip(readFileSync(new URL('./' + file, import.meta.url), 'utf8')));
+      const parts = [
+        'i18n.mjs', 'quotes.mjs', 'sfx.mjs', 'fx.mjs', 'quota.mjs', 'quota-format.mjs',
+        '../../scripts/context-display.mjs', '../../scripts/quote-throttle.mjs',
+        '../../scripts/lru-cache.mjs', '../../scripts/loop-boundary.mjs', 'app.js'
+      ].map(file => strip(readFileSync(new URL('./' + file, import.meta.url), 'utf8')));
       const body = '(() => {\n"use strict";\n' + parts.join('\n') + '\n})();\n';
       return new Response(body, { contentType: mime['.js'], headers: noStore });
     } catch {
@@ -462,13 +501,9 @@ app.api('/api/conversation/visible', data => {
   const now = Date.now();
   return snapshot(data, now, true, contextFor(data, readHookState(undefined, undefined, now, paneConversation(data)), now, true));
 }, 'POST');
+
 function saveShared(data, patch) {
   if (!setUnifiedConfig(patch)) return jsonResponse({ error: 'Invalid setting or storage busy.' }, 400);
-  const config = readUnifiedConfig();
-  if (displayKeys.some(key => Object.hasOwn(patch, key)) ||
-      Object.hasOwn(patch, 'quotaRingDisplay') || Object.hasOwn(patch, 'contextRingDisplay')) {
-    reconcileDesktop(config);
-  }
   if (patch.checkUpdates === true) void updates.check();
   return snapshot(data);
 }
@@ -478,45 +513,9 @@ app.api('/api/updates/dismiss', data => {
   if (!updates.dismiss(data?.version)) return jsonResponse({ error: 'Could not save the dismissal.' }, 409);
   return snapshot(data);
 }, 'POST');
-
-app.api('/api/desktop-pet/toggle', data => {
-  const current = readUnifiedConfig();
-  const mask = desktopMask(current);
-  const startConfigured = mask && !desktopStatus().active;
-  const now = Date.now();
-  // Publish before restoring the desktop mask or spawning Electron.
-  const context = (startConfigured || !mask || !current.showPet) &&
-    contextFor(data, readHookState(undefined, undefined, now, paneConversation(data)), now, true);
-  let saved = true;
-  if (startConfigured) {
-    if (!current.showPet) saved = setUnifiedConfig({ showPet: true });
-  } else if (mask && !current.showPet) {
-    saved = setUnifiedConfig({ showPet: true });
-  } else {
-    saved = toggleDesktopMask();
-    if (saved && !mask && !readUnifiedConfig().showPet) {
-      saved = setUnifiedConfig({ showPet: true });
-    }
-  }
-  if (!saved) {
-    return jsonResponse({ error: 'Could not save desktop visibility.' }, 409);
-  }
-  reconcileDesktop(readUnifiedConfig());
-  return snapshot(data, now, true, context || undefined);
-}, 'POST');
-app.api('/api/desktop-pet/side', data => saveShared(data, { side: data?.side }), 'POST');
-app.api('/api/presentation', data => saveShared(data, { [data?.key]: data?.value }), 'POST');
-app.api('/api/context/visibility', data => saveShared(data, { showContextRing: data?.visible }), 'POST');
-app.api('/api/quota/selection', data => saveShared(data, { quotaSelection: data?.id }), 'POST');
-app.api('/api/desktop-pet/toy', data => {
-  const { kind } = data ?? {};
-  const config = readUnifiedConfig();
-  if (![null, 'feather', 'yarn'].includes(kind) || (kind && !config.showPet)) {
-    return jsonResponse({ error: 'Choose a toy while the desktop pet is visible.' }, 400);
-  }
-  writeJson(desktopToyPath, { kind, id: randomUUID(), requestedAt: Date.now() });
-  if (kind) reconcileDesktop(config);
-  return snapshot(data);
+app.api('/api/presentation', data => {
+  if (typeof data?.key !== 'string') return jsonResponse({ error: 'Invalid setting or storage busy.' }, 400);
+  return saveShared(data, { [data.key]: data.value });
 }, 'POST');
 app.api('/api/action/finished', data => {
   const { token } = data;
@@ -575,7 +574,7 @@ app.api('/api/action', data => {
       status: 400, contentType: mime['.json']
     });
   }
-  return { ...snapshot(data, interact()), sfxCue: soundForAction(action) };
+  return { ...snapshot(data, interact()), immediateAction: true, sfxCue: soundForAction(action) };
 });
 app.api('/api/settings', data => {
   const { autoMode, showQuota, showBubble, quietBubbles, sfxEnabled } = data ?? {};
